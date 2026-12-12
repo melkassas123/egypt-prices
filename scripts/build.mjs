@@ -291,7 +291,28 @@ const pctCard = (label, v, sub, accent = 'econ') =>
 const pctB = (v) => `<bdi>${fmt(v, 1)}%</bdi>`;
 const realRate = ((1 + cbe.deposit / 100) / (1 + inf.urbanAnnual / 100) - 1) * 100;
 
-const shareBlock = (text) => `<section class="share"><button type="button" class="btn-share" data-share="${esc(text)}">شارك على واتساب</button></section>`;
+// ---- sharing
+// Message templates use tokens like {r:USD:2:1} / {g:21:0:1} (same format as data-b) and {date};
+// the browser re-fills them when prices refresh, so a shared message always has the numbers on screen.
+const shareDate = (d) =>
+  new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(d);
+const fillTpl = (tpl) =>
+  tpl.replace(/\{(r|ri|g):([^:}]+):(\d+):([\d.]+)\}/g, (_, k, key, d, m) => fmt(valueOf(cur, k, key, +m), +d)).replace('{date}', shareDate(fetchedAt));
+const price2 = (n) => fmt(n, Number.isInteger(n) ? 0 : 2);
+function shareBlock(pathKey, tpl) {
+  const url = `${SITE_URL}/${pathKey}`;
+  const text = fillTpl(tpl);
+  const msg = `${text}\n${url}`;
+  return `<section class="share" data-share-tpl="${esc(tpl)}" data-share-url="${esc(url)}">
+<p class="share-title">ابعت الأسعار لأهلك وأصحابك</p>
+<div class="share-row">
+<a class="sh sh-wa" data-sh="wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">واتساب</a>
+<a class="sh sh-fb" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}" target="_blank" rel="noopener">فيسبوك</a>
+<button type="button" class="sh sh-alt" data-sh="copy">نسخ الأسعار</button>
+<button type="button" class="sh sh-alt" data-sh="native" hidden>مشاركة…</button>
+</div>
+</section>`;
+}
 const faq = (items) =>
   `<section class="card faq" aria-labelledby="faq-h"><h2 id="faq-h">أسئلة شائعة</h2>${items.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>`;
 
@@ -359,7 +380,12 @@ ${converter('USD', 'EGP', 1)}
   </div>
   <p class="note"><a href="${link('economy/')}">كل المؤشرات وماذا تعني لفلوسك ←</a></p>
 </section>
-${shareBlock(`سعر الدولار النهارده ${fmt(cur.rates.USD)} جنيه، وجرام الذهب عيار 21 بـ ${fmt(cur.gold[21], 0)} جنيه 👇`)}
+${shareBlock('', `سعر الدولار والذهب النهارده في مصر 🇪🇬
+💵 الدولار: *{r:USD:2:1} جنيه*
+🪙 جرام الذهب عيار 21: *{g:21:0:1} جنيه*
+⛽ بنزين 92: *${price2(fuelByKey.b92.price)} جنيه*
+🕐 {date}
+الأسعار بتتحدث لحظة بلحظة 👇`)}
 ${faq(FAQ_GENERAL)}`,
 });
 
@@ -385,7 +411,13 @@ pages.push({
   <p class="conv-result" id="gold-result" aria-live="polite">قيمة 10 جرام عيار 21 = <strong><bdi>${fmt(cur.gold[21] * 10, 0)}</bdi> جنيه</strong></p>
   <p class="note">القيمة بدون المصنعية.</p>
 </section>
-${shareBlock(`سعر جرام الذهب عيار 21 النهارده ${fmt(cur.gold[21], 0)} جنيه، وعيار 24 بـ ${fmt(cur.gold[24], 0)} جنيه 👇`)}
+${shareBlock('gold/', `أسعار الذهب النهارده في مصر 🪙
+عيار 24: *{g:24:0:1} جنيه*
+عيار 21: *{g:21:0:1} جنيه*
+عيار 18: *{g:18:0:1} جنيه*
+الجنيه الذهب: *{g:pound:0:1} جنيه*
+🕐 {date} (بدون مصنعية)
+التفاصيل وحاسبة الذهب 👇`)}
 ${faq(FAQ_GOLD)}`,
 });
 
@@ -411,7 +443,10 @@ pages.push({
   </div>
   <p class="conv-result" id="fuel-result" aria-live="polite">40 لتر ${esc(fuelByKey.b92.name)} = <strong><bdi>${fmt(40 * fuelByKey.b92.price, 0)}</bdi> جنيه</strong></p>
 </section>
-${shareBlock(`أسعار البنزين النهارده: 92 بـ ${fmtP(fuelByKey.b92.price)} جنيه، 95 بـ ${fmtP(fuelByKey.b95.price)} جنيه، والسولار بـ ${fmtP(fuelByKey.diesel.price)} جنيه 👇`)}
+${shareBlock('fuel/', `أسعار البنزين النهارده في مصر ⛽
+${['b92', 'b95', 'b80', 'diesel'].map((k) => `${fuelByKey[k].name}: *${price2(fuelByKey[k].price)} جنيه*`).join('\n')}
+سارية من ${fuelEffective}
+احسب تكلفة تفويل عربيتك 👇`)}
 ${faq(FAQ_FUEL)}`,
 });
 
@@ -445,7 +480,10 @@ pages.push({
   <p>اللي كان بيتكلف <strong>1,000 جنيه</strong> من سنة، بقى بيتكلف حوالي <strong><bdi>${fmt(1000 * (1 + inf.urbanAnnual / 100), 0)}</bdi> جنيه</strong> النهارده.</p>
   <p>الفرق بين فائدة الإيداع (${pctB(cbe.deposit)}) ومعدل التضخم (${pctB(inf.urbanAnnual)}) اسمه <strong>العائد الحقيقي</strong>، وهو حاليًا حوالي <strong><bdi>${fmt(realRate, 1)}%</bdi> ${realRate >= 0 ? 'موجب' : 'سالب'}</strong>. فوائد الشهادات والودائع في البنوك تختلف من بنك لآخر.</p>
 </section>
-${shareBlock(`التضخم في مصر ${fmt(inf.urbanAnnual, 1)}% وفائدة الإيداع ${fmt(cbe.deposit, 0)}% 👇`)}
+${shareBlock('economy/', `التضخم والفائدة في مصر 📊
+التضخم السنوي (${infMonth}): *${fmt(inf.urbanAnnual, 1)}%*
+فائدة الإيداع: *${fmt(cbe.deposit, 0)}%* · الإقراض: *${fmt(cbe.lending, 0)}%*
+التفاصيل وماذا تعني لفلوسك 👇`)}
 ${faq(FAQ_ECON)}`,
 });
 
@@ -454,7 +492,7 @@ const QUICK_EGP = [100, 500, 1000, 2000, 5000, 10000, 50000, 100000];
 
 for (const c of CURRENCIES) {
   const rate = cur.rates[c.code];
-  const unitText = c.unit > 1 ? `${c.unit} ${c.short}` : c.short;
+  const unitText = `${c.unit} ${c.short}`;
   pages.push({
     pathKey: `${c.slug}/`,
     live: true,
@@ -485,7 +523,11 @@ ${converter(c.code, 'EGP', c.unit)}
   <h2 id="o-h">عملات أخرى</h2>
   ${ratesTable(link, c.code)}
 </section>
-${shareBlock(`سعر ${c.name} النهارده: ${unitText} = ${fmt(rate * c.unit)} جنيه 👇`)}`,
+${shareBlock(`${c.slug}/`, `سعر ${c.name} النهارده ${c.flag}
+${unitText} = *{r:${c.code}:2:${c.unit}} جنيه*
+${fmt(100 * c.unit, 0)} ${c.short} = *{r:${c.code}:2:${100 * c.unit}} جنيه*
+🕐 {date}
+حوّل أي مبلغ من هنا 👇`)}`,
   });
 }
 

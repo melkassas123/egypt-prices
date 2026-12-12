@@ -68,6 +68,7 @@
     ago();
     convert();
     calcGold();
+    updateShare();
   }
 
   // ---------------- currency converter (+ gold equivalent hint)
@@ -175,13 +176,67 @@
     });
   }
 
-  // ---------------- share
-  var shareBtns = $$('[data-share]');
-  for (var j = 0; j < shareBtns.length; j++) {
-    shareBtns[j].addEventListener('click', function () {
-      var text = this.getAttribute('data-share');
-      var url = location.href.replace(/index\.html$/, '');
-      window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank', 'noopener');
+  // ---------------- share (WhatsApp / Facebook / copy / phone share menu)
+  var CAIRO_FMT = null;
+  try {
+    CAIRO_FMT = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  } catch (e) {}
+  function shareMessage(sec) {
+    var tpl = sec.getAttribute('data-share-tpl') || '';
+    var text = tpl.replace(/\{(r|ri|g):([^:}]+):(\d+):([\d.]+)\}/g, function (_, k, key, d, m) {
+      var v = valueOf(D, k, key, +m);
+      return v == null || !isFinite(v) ? '' : fmt(v, +d);
     });
+    if (D && CAIRO_FMT) text = text.replace('{date}', CAIRO_FMT.format(new Date(D.fetchedAt)));
+    return { text: text, url: sec.getAttribute('data-share-url') || location.href };
   }
+  function updateShare() {
+    var secs = $$('[data-share-tpl]');
+    for (var i = 0; i < secs.length; i++) {
+      if (!D) continue; // pages without live prices keep the message built on the server
+      var m = shareMessage(secs[i]);
+      var wa = secs[i].querySelector('[data-sh="wa"]');
+      if (wa) wa.href = 'https://wa.me/?text=' + encodeURIComponent(m.text + '\n' + m.url);
+    }
+  }
+  function flash(btn, label) {
+    if (!btn.getAttribute('data-label')) btn.setAttribute('data-label', btn.textContent);
+    btn.textContent = label;
+    btn.classList.add('ok');
+    clearTimeout(btn._t);
+    btn._t = setTimeout(function () { btn.textContent = btn.getAttribute('data-label'); btn.classList.remove('ok'); }, 2000);
+  }
+  function copyText(text, btn) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      flash(btn, ok ? 'اتنسخ ✓' : 'تعذّر النسخ');
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { flash(btn, 'اتنسخ ✓'); }, fallback);
+    } else fallback();
+  }
+  var secs = $$('[data-share-tpl]');
+  for (var s = 0; s < secs.length; s++) {
+    (function (sec) {
+      var copyBtn = sec.querySelector('[data-sh="copy"]');
+      var nativeBtn = sec.querySelector('[data-sh="native"]');
+      if (copyBtn) copyBtn.addEventListener('click', function () {
+        var m = shareMessage(sec);
+        copyText(m.text.replace(/\*/g, '') + '\n' + m.url, copyBtn);
+      });
+      if (nativeBtn && navigator.share) {
+        nativeBtn.hidden = false;
+        nativeBtn.addEventListener('click', function () {
+          var m = shareMessage(sec);
+          navigator.share({ text: m.text.replace(/\*/g, ''), url: m.url }).catch(function () {});
+        });
+      }
+    })(secs[s]);
+  }
+  updateShare();
 })();
