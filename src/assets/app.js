@@ -196,15 +196,16 @@
       if (!D) continue; // pages without live prices keep the message built on the server
       var m = shareMessage(secs[i]);
       var wa = secs[i].querySelector('[data-sh="wa"]');
-      if (wa) wa.href = 'https://wa.me/?text=' + encodeURIComponent(m.text + '\n' + m.url);
+      if (wa) wa.href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(m.text + '\n' + m.url);
     }
   }
   function flash(btn, label) {
-    if (!btn.getAttribute('data-label')) btn.setAttribute('data-label', btn.textContent);
-    btn.textContent = label;
+    var span = btn.querySelector('.sh-label') || btn;
+    if (!btn.getAttribute('data-label')) btn.setAttribute('data-label', span.textContent);
+    span.textContent = label;
     btn.classList.add('ok');
     clearTimeout(btn._t);
-    btn._t = setTimeout(function () { btn.textContent = btn.getAttribute('data-label'); btn.classList.remove('ok'); }, 2000);
+    btn._t = setTimeout(function () { span.textContent = btn.getAttribute('data-label'); btn.classList.remove('ok'); }, 2000);
   }
   function copyText(text, btn) {
     function fallback() {
@@ -223,6 +224,24 @@
   var secs = $$('[data-share-tpl]');
   for (var s = 0; s < secs.length; s++) {
     (function (sec) {
+      var waLink = sec.querySelector('[data-sh="wa"]');
+      // On phones, open the WhatsApp app directly with the message (the web link can lose the text on iOS);
+      // if WhatsApp isn't installed, fall back to the web link.
+      if (waLink && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        waLink.addEventListener('click', function (e) {
+          e.preventDefault();
+          var m = shareMessage(sec);
+          var text = encodeURIComponent(m.text + '\n' + m.url);
+          var left = false;
+          var onHide = function () { left = true; };
+          document.addEventListener('visibilitychange', onHide, { once: true });
+          window.location.href = 'whatsapp://send?text=' + text;
+          setTimeout(function () {
+            document.removeEventListener('visibilitychange', onHide);
+            if (!left && document.visibilityState === 'visible') window.location.href = 'https://api.whatsapp.com/send?text=' + text;
+          }, 1600);
+        });
+      }
       var copyBtn = sec.querySelector('[data-sh="copy"]');
       var nativeBtn = sec.querySelector('[data-sh="native"]');
       if (copyBtn) copyBtn.addEventListener('click', function () {
