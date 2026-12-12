@@ -94,6 +94,7 @@
     convert();
     calcGold();
     calcShop();
+    paintBanks();
     updateShare();
   }
 
@@ -147,6 +148,39 @@
     grams.addEventListener('input', calcGold);
     karat.addEventListener('change', calcGold);
     calcGold();
+  }
+
+  // ---------------- bank tables
+  function escH(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function bankRowsHTML(code) {
+    if (!D || !D.banks) return null;
+    var list = [];
+    for (var id in D.banks) if (D.banks[id].rates && D.banks[id].rates[code]) list.push(D.banks[id]);
+    var trade = list.filter(function (b) { return !b.ref; }).sort(function (a, b) { return b.rates[code].buy - a.rates[code].buy; });
+    var ref = list.filter(function (b) { return b.ref; });
+    var buys = trade.map(function (b) { return b.rates[code].buy; }), sells = trade.map(function (b) { return b.rates[code].sell; });
+    var bestBuy = trade.length > 1 && Math.max.apply(null, buys) !== Math.min.apply(null, buys) ? Math.max.apply(null, buys) : null;
+    var bestSell = trade.length > 1 && Math.max.apply(null, sells) !== Math.min.apply(null, sells) ? Math.min.apply(null, sells) : null;
+    return trade.concat(ref).map(function (b) {
+      var r = b.rates[code];
+      var tags = (r.buy === bestBuy ? '<span class="badge b-buy">أعلى شراء</span>' : '') + (r.sell === bestSell ? '<span class="badge b-sell">أرخص بيع</span>' : '');
+      return '<tr' + (b.ref ? ' class="ref"' : '') + '><td>' + escH(b.name) + (b.ref ? ' <small>(للمقارنة)</small>' : '') + (tags ? '<div class="tags">' + tags + '</div>' : '') +
+        '</td><td class="num"><bdi>' + fmt(r.buy, 2) + '</bdi></td><td class="num"><bdi>' + fmt(r.sell, 2) + '</bdi></td></tr>';
+    }).join('');
+  }
+  function paintBanks() {
+    var tables = $$('[data-bank-table]');
+    for (var i = 0; i < tables.length; i++) {
+      var html = bankRowsHTML(tables[i].getAttribute('data-bank-table'));
+      if (html) tables[i].querySelector('tbody').innerHTML = html;
+    }
+  }
+  var ccyPick = $('bank-ccy');
+  if (ccyPick) {
+    ccyPick.addEventListener('change', function () {
+      var panes = $$('[data-pane]');
+      for (var i = 0; i < panes.length; i++) panes[i].hidden = panes[i].getAttribute('data-pane') !== ccyPick.value;
+    });
   }
 
   // ---------------- gold-shop calculator (what you pay above the gold value)
@@ -229,7 +263,7 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (nd) {
         if (nd && nd.fetchedAt && nd.rates && new Date(nd.fetchedAt) > new Date(D.fetchedAt)) {
-          D.fetchedAt = nd.fetchedAt; D.rates = nd.rates; D.gold = nd.gold; D.prev = nd.prev; D.prevLabel = nd.prevLabel;
+          D.fetchedAt = nd.fetchedAt; D.rates = nd.rates; D.gold = nd.gold; D.prev = nd.prev; D.prevLabel = nd.prevLabel; if (nd.banks) D.banks = nd.banks;
           paint();
         }
       })

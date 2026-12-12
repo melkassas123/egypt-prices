@@ -133,6 +133,75 @@ function cairoDate(d = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(d); // YYYY-MM-DD
 }
 
+// ---------- bank buy/sell boards (public rate pages, read politely every run) ----------
+const BROWSER_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+const BANKS = [
+  { id: 'cbe', name: 'البنك المركزي المصري', ref: true, urls: ['https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates', 'https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates'] },
+  { id: 'banquemisr', name: 'بنك مصر', urls: ['https://www.banquemisr.com/en/Home/CAPITAL-MARKETS/Exchange-Rates-and-Currencies'] },
+  { id: 'adib', name: 'مصرف أبوظبي الإسلامي', urls: ['https://www.adib.eg/Foreign-Currencies'] },
+];
+const BANK_CCY = { 'us dollar': 'USD', 'us dollars': 'USD', euro: 'EUR', 'pound sterling': 'GBP', 'sterling pound': 'GBP', 'british pound': 'GBP',
+  'saudi riyal': 'SAR', 'saudi riyals': 'SAR', 'uae dirham': 'AED', 'emirati dirham': 'AED', 'kuwaiti dinar': 'KWD', 'kuwait dinar': 'KWD',
+  'qatari riyal': 'QAR', 'qatar riyal': 'QAR', 'omani riyal': 'OMR', 'bahraini dinar': 'BHD', 'jordanian dinar': 'JOD', 'swiss franc': 'CHF',
+  'canadian dollar': 'CAD', 'australian dollar': 'AUD', 'chinese yuan': 'CNY', 'chinese renminbi': 'CNY' };
+
+async function getText(url, timeoutMs = 20000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': BROWSER_UA, 'Accept-Language': 'en,ar;q=0.8' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Reads every table row as plain-text cells, finds rows whose first cell is a known currency,
+// and takes the first two non-zero numbers as buy / sell. Each value is checked against the market rate.
+function parseBoard(html, mid) {
+  const rates = {};
+  for (const row of html.matchAll(/<tr[\s\S]*?<\/tr>/gi)) {
+    const cells = [...row[0].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) =>
+      c[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(),
+    );
+    if (cells.length < 3) continue;
+    const code = BANK_CCY[cells[0].toLowerCase()];
+    if (!code || rates[code] || !mid[code]) continue;
+    const nums = cells.slice(1).map((c) => parseFloat(c.replace(/,/g, ''))).filter((n) => Number.isFinite(n) && n > 0);
+    if (nums.length < 2) continue;
+    const [buy, sell] = nums;
+    const ok = sell >= buy && Math.abs(buy / mid[code] - 1) < 0.06 && Math.abs(sell / mid[code] - 1) < 0.06;
+    if (ok) rates[code] = { buy, sell };
+  }
+  if (!rates.USD) throw new Error('no valid USD row found');
+  return rates;
+}
+
+async function fetchBanks(fxUsd, prevBanks = {}) {
+  const mid = {};
+  for (const code of Object.values(BANK_CCY)) if (fxUsd[code]) mid[code] = fxUsd.EGP / fxUsd[code];
+  const out = {};
+  const now = new Date().toISOString();
+  for (const b of BANKS) {
+    let done = false;
+    for (const url of b.urls) {
+      try {
+        const rates = parseBoard(await getText(url), mid);
+        out[b.id] = { name: b.name, ref: !!b.ref, url, fetchedAt: now, rates };
+        console.log(`✓ bank ${b.id}: ${Object.keys(rates).join(',')}  USD ${rates.USD.buy}/${rates.USD.sell}`);
+        done = true;
+        break;
+      } catch (e) {
+        console.warn(`✗ bank ${b.id} (${url}): ${e.message}`);
+      }
+    }
+    // keep the last good board for up to 2 days if a bank's page is temporarily unreadable
+    if (!done && prevBanks[b.id] && Date.now() - new Date(prevBanks[b.id].fetchedAt).getTime() < 48 * 3600e3) out[b.id] = prevBanks[b.id];
+  }
+  return out;
+}
+
 // ---------- main ----------
 const prev = await readJSON(LATEST, null);
 // Gold is checked every run (~15 min). Exchange-rate providers only update daily and ask for
@@ -157,6 +226,8 @@ const latest = {
 };
 if (fx) delete latest.fx.stale;
 if (gold) delete latest.gold.stale;
+
+latest.banks = await fetchBanks(latest.fx.usd, prev?.banks || {});
 
 await fs.mkdir(path.dirname(LATEST), { recursive: true });
 await fs.writeFile(LATEST, JSON.stringify(latest, null, 2) + '\n');

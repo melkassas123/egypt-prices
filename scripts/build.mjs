@@ -116,6 +116,7 @@ function adSlot(position) {
 const NAV = [
   ['', 'الرئيسية'],
   ['usd/', 'الدولار'],
+  ['banks/', 'البنوك'],
   ['gold/', 'الذهب'],
   ['fuel/', 'البنزين'],
   ['economy/', 'الاقتصاد'],
@@ -172,7 +173,7 @@ ${adSlot('bottom')}
 </div>
 <footer class="site-footer">
   <div class="wrap">
-    <nav class="footer-nav"><a href="${link('')}">الرئيسية</a><a href="${link('gold/')}">أسعار الذهب</a><a href="${link('gold-shop/')}">الذهب بالمصنعية</a><a href="${link('fuel/')}">أسعار البنزين</a><a href="${link('economy/')}">التضخم والفائدة</a><a href="${link('about/')}">عن الموقع</a><a href="${link('privacy/')}">سياسة الخصوصية</a><a href="${link('contact/')}">تواصل معنا</a></nav>
+    <nav class="footer-nav"><a href="${link('')}">الرئيسية</a><a href="${link('banks/')}">الدولار في البنوك</a><a href="${link('gold/')}">أسعار الذهب</a><a href="${link('gold-shop/')}">الذهب بالمصنعية</a><a href="${link('fuel/')}">أسعار البنزين</a><a href="${link('economy/')}">التضخم والفائدة</a><a href="${link('about/')}">عن الموقع</a><a href="${link('privacy/')}">سياسة الخصوصية</a><a href="${link('contact/')}">تواصل معنا</a></nav>
 ${latest.fx.source === 'exchangerate-api' ? `    <p class="sources"><a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a></p>\n` : ''}    <p>الأسعار المعروضة استرشادية للمعلومة فقط، وليست نصيحة مالية أو استثمارية.</p>
     <p>© ${now.getFullYear()} ${esc(config.siteName)}</p>
   </div>
@@ -193,6 +194,7 @@ const clientData = {
   prev: prev ? { rates: round(prev.rates), gold: round(prev.gold, 4) } : null,
   prevLabel,
   names: Object.fromEntries(allCurrencies.map((c) => [c.code, c.short])),
+  banks: Object.fromEntries(Object.entries(latest.banks || {}).filter(([, b]) => now - new Date(b.fetchedAt) < 48 * 3600e3).map(([id, b]) => [id, { name: b.name, ref: !!b.ref, fetchedAt: b.fetchedAt, rates: b.rates }])),
 };
 
 const updatedLine = () =>
@@ -277,6 +279,33 @@ const fuelCards = (keys) =>
     .join('')}</div>`;
 const fuelNote = `الأسعار سارية من ${fuelEffective} بقرار ${fuel.decidedBy}، و${fuel.reviewNote}.`;
 
+// ---- banks (buy/sell boards read from banks' public rate pages)
+const BANK_NAMES = { USD: 'الدولار', EUR: 'اليورو', SAR: 'الريال السعودي', AED: 'الدرهم الإماراتي', KWD: 'الدينار الكويتي', GBP: 'الجنيه الإسترليني' };
+const banks = Object.entries(latest.banks || {})
+  .filter(([, b]) => now - new Date(b.fetchedAt) < 48 * 3600e3)
+  .map(([id, b]) => ({ id, name: b.name, ref: !!b.ref, fetchedAt: b.fetchedAt, rates: b.rates }));
+const bankCodes = Object.keys(BANK_NAMES).filter((c) => banks.filter((b) => !b.ref && b.rates[c]).length >= 1);
+const banksAt = banks.length ? new Date(Math.max(...banks.map((b) => +new Date(b.fetchedAt)))) : null;
+function bankRows(code) {
+  const list = banks.filter((b) => b.rates[code]);
+  const trade = list.filter((b) => !b.ref).sort((a, b) => b.rates[code].buy - a.rates[code].buy);
+  const ref = list.filter((b) => b.ref);
+  const buys = trade.map((b) => b.rates[code].buy), sells = trade.map((b) => b.rates[code].sell);
+  const bestBuy = trade.length > 1 && Math.max(...buys) !== Math.min(...buys) ? Math.max(...buys) : null;
+  const bestSell = trade.length > 1 && Math.max(...sells) !== Math.min(...sells) ? Math.min(...sells) : null;
+  return [...trade, ...ref]
+    .map((b) => {
+      const r = b.rates[code];
+      const tags = (r.buy === bestBuy ? '<span class="badge b-buy">أعلى شراء</span>' : '') + (r.sell === bestSell ? '<span class="badge b-sell">أرخص بيع</span>' : '');
+      return `<tr${b.ref ? ' class="ref"' : ''}><td>${esc(b.name)}${b.ref ? ' <small>(للمقارنة)</small>' : ''}${tags ? `<div class="tags">${tags}</div>` : ''}</td><td class="num"><bdi>${fmt(r.buy)}</bdi></td><td class="num"><bdi>${fmt(r.sell)}</bdi></td></tr>`;
+    })
+    .join('');
+}
+const bankTable = (code) => `<table class="rates-table banks-table" data-bank-table="${code}">
+<thead><tr><th scope="col">البنك</th><th scope="col" class="num">شراء</th><th scope="col" class="num">بيع</th></tr></thead>
+<tbody>${bankRows(code)}</tbody></table>`;
+const bankHelp = `<p class="note"><strong>شراء</strong>: السعر اللي البنك بيشتري بيه منك لو هتبيع. <strong>بيع</strong>: السعر اللي هتشتري بيه من البنك.${banksAt ? ` آخر قراءة لأسعار البنوك: <time data-ts-short="${banksAt.toISOString()}">${esc(new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }).format(banksAt))}</time>.` : ''}</p>`;
+
 // ---- economy
 const inf = manual.inflation;
 const cbe = manual.cbe;
@@ -359,6 +388,12 @@ pages.push({
   ${updatedLine()}
 </section>
 ${converter('USD', 'EGP', 1)}
+${bankCodes.includes('USD') ? `<section class="card" aria-labelledby="bk-h">
+  <h2 id="bk-h">سعر الدولار في البنوك</h2>
+  ${bankTable('USD')}
+  ${bankHelp}
+  <p class="note"><a href="${link('banks/')}">كل العملات في البنوك ←</a></p>
+</section>` : ''}
 <section class="card" aria-labelledby="gold-h">
   <h2 id="gold-h">أسعار الذهب اليوم</h2>
   ${goldGrid(link)}
@@ -469,6 +504,29 @@ ${shareBlock('gold-shop/', `حاسبة سعر الذهب بالمصنعية 🪙
 احسبها من هنا 👇`)}`,
 });
 
+if (bankCodes.length) pages.push({
+  pathKey: 'banks/',
+  live: true,
+  title: `سعر الدولار في البنوك اليوم: بنك مصر والبنك المركزي | ${config.siteName}`,
+  description: `سعر الدولار اليوم في البنوك المصرية شراء وبيع${banks.find((b) => b.id === 'banquemisr')?.rates.USD ? `: بنك مصر ${fmt(banks.find((b) => b.id === 'banquemisr').rates.USD.buy)} شراء و${fmt(banks.find((b) => b.id === 'banquemisr').rates.USD.sell)} بيع` : ''}، مع سعر البنك المركزي واليورو والريال السعودي والدرهم.`,
+  body: (link) => `
+<section class="hero">
+  <h1>سعر الدولار والعملات في البنوك اليوم</h1>
+  <p class="date">${esc(arDate(now))}</p>
+  <label class="field ccy-pick"><span>العملة</span><select id="bank-ccy">${bankCodes.map((c) => `<option value="${c}">${BANK_NAMES[c]}</option>`).join('')}</select></label>
+  ${bankCodes.map((c, i) => `<div class="bank-pane" data-pane="${c}"${i ? ' hidden' : ''}><h2>سعر ${BANK_NAMES[c]} في البنوك</h2>${bankTable(c)}</div>`).join('')}
+  ${bankHelp}
+</section>
+<section class="card prose" aria-labelledby="bk-about">
+  <h2 id="bk-about">إزاي تختار البنك؟</h2>
+  <p>لو هتبيع عملة، دوّر على <strong>أعلى سعر شراء</strong>. لو هتشتري، دوّر على <strong>أرخص سعر بيع</strong>. سعر البنك المركزي معروض للمقارنة بس، ومش بيتعامل مع الأفراد.</p>
+  <p>الأسعار دي من صفحات الأسعار الرسمية للبنوك وبتتحدث تلقائيًا، وممكن تختلف شوية في الفرع أو حسب نوع المعاملة (كاش أو تحويل). البنوك المعروضة حاليًا: ${banks.map((b) => esc(b.name)).join('، ')}.</p>
+</section>
+${shareBlock('banks/', `سعر الدولار في البنوك النهارده 🏦
+${banks.filter((b) => b.rates.USD).map((b) => `${b.name}: شراء *${fmt(b.rates.USD.buy)}* · بيع *${fmt(b.rates.USD.sell)}*`).join('\n')}
+قارن قبل ما تبيع أو تشتري 👇`)}`,
+});
+
 pages.push({
   pathKey: 'fuel/',
   title: `أسعار البنزين والسولار اليوم في مصر | ${config.siteName}`,
@@ -555,6 +613,11 @@ for (const c of CURRENCIES) {
   </div>
   ${updatedLine()}
 </section>
+${bankCodes.includes(c.code) ? `<section class="card" aria-labelledby="bk-h">
+  <h2 id="bk-h">سعر ${c.name} في البنوك</h2>
+  ${bankTable(c.code)}
+  ${bankHelp}
+</section>` : ''}
 ${converter(c.code, 'EGP', c.unit)}
 <section class="card" aria-labelledby="q-h">
   <h2 id="q-h">جدول تحويل سريع</h2>

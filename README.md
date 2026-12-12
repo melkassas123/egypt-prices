@@ -19,11 +19,13 @@ open pages fetch data.json every 5 minutes and update the numbers in place
 - **Safe by design.** Every price is sanity-checked, each data source has a fallback, and if all sources fail the site keeps the last good prices and shows a small "couldn't update" notice. It never publishes broken numbers.
 - **Change arrows** (▲▼ vs yesterday) appear automatically from the second day onwards, once there's a previous day in `data/history.json`.
 
-### Pages generated (23)
+### Pages generated (25)
 | Page | What it targets in search |
 |---|---|
 | `/` | سعر الدولار والذهب اليوم في مصر |
 | `/gold/` | سعر الذهب اليوم في مصر (+ gold calculator) |
+| `/banks/` | سعر الدولار في البنوك (buy/sell per bank, best rate highlighted) |
+| `/gold-shop/` | سعر الذهب بالمصنعية (how much you pay above the gold value) |
 | `/fuel/` | أسعار البنزين والسولار اليوم في مصر (+ fuel cost calculator) |
 | `/economy/` | معدل التضخم وأسعار الفائدة في مصر |
 | `/usd/`, `/sar/`, `/eur/`, `/kwd/` … (16) | سعر الريال السعودي اليوم في مصر, etc. (+ converter + quick conversion tables) |
@@ -76,6 +78,8 @@ These change only when the government or the Central Bank announces a decision, 
 ## Data sources
 - **Exchange rates:** the free [fawazahmed0 currency API](https://github.com/fawazahmed0/exchange-api) (CC0 — no credit required), updated once a day. Backup: [ExchangeRate-API](https://www.exchangerate-api.com) open access, which requires a credit link on pages showing its rates — the footer shows that link automatically, only while the backup is being used.
 - **Gold:** [gold-api.com](https://gold-api.com) live gold price in USD per ounce (commercial use allowed), with the fawazahmed0 API as fallback. The EGP price per gram = ounce price × USD/EGP ÷ 31.1035 × karat/24.
+
+- **Bank buy/sell rates:** read every run from the banks' own public rate pages: Central Bank of Egypt (reference only), Banque Misr and ADIB. Every value is checked against the market rate (±6%) before it's shown; if a bank's page can't be read, its last good board is kept for up to 2 days, then hidden. Al Ahly (NBE), CIB, QNB and Bank of Alexandria block automated reading or load their rates with scripts, so they aren't included.
 
 ### Known limitations
 - Currency rates update **once a day** (that's what the free source provides; the site checks hourly). Gold updates **every 15 minutes**. GitHub sometimes starts scheduled runs a few minutes late. Paid data plans can update more often if you need that later.
