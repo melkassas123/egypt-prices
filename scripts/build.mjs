@@ -224,7 +224,7 @@ function converter(fromCode = 'USD', toCode = 'EGP', amount = 1) {
   const toC = allCurrencies.find((c) => c.code === toCode);
   return `<section class="card converter" id="converter" aria-labelledby="conv-h">
 <h2 id="conv-h">محوّل العملات</h2>
-<label class="field"><span>المبلغ</span><input id="conv-amount" type="text" inputmode="decimal" autocomplete="off" value="${amount}" aria-label="المبلغ"></label>
+<label class="field"><span>المبلغ</span><input id="conv-amount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${amount}" aria-label="المبلغ"></label>
 <div class="conv-row">
   <label class="field f-from"><span>من</span><select id="conv-from">${opts(fromCode)}</select></label>
   <button type="button" id="conv-swap" class="swap" aria-label="بدّل العملتين">⇄</button>
@@ -406,7 +406,7 @@ pages.push({
 <section class="card gold-calc" aria-labelledby="gc-h">
   <h2 id="gc-h">حاسبة الذهب</h2>
   <div class="conv-row">
-    <label class="field"><span>الوزن بالجرام</span><input id="gold-grams" type="text" inputmode="decimal" autocomplete="off" value="10"></label>
+    <label class="field"><span>الوزن بالجرام</span><input id="gold-grams" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="10"></label>
     <label class="field"><span>العيار</span><select id="gold-karat">${KARATS.map(({ k, label }) => `<option value="${k}"${k === 21 ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
   </div>
   <p class="conv-result" id="gold-result" aria-live="polite">قيمة 10 جرام عيار 21 = <strong><bdi>${fmt(cur.gold[21] * 10, 0)}</bdi> جنيه</strong></p>
@@ -436,7 +436,7 @@ pages.push({
 <section class="card fuel-calc" aria-labelledby="fc-h">
   <h2 id="fc-h">حاسبة تفويل العربية</h2>
   <div class="conv-row">
-    <label class="field"><span>عدد اللترات</span><input id="fuel-liters" type="text" inputmode="decimal" autocomplete="off" value="40"></label>
+    <label class="field"><span>عدد اللترات</span><input id="fuel-liters" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="40"></label>
     <label class="field"><span>النوع</span><select id="fuel-type">${fuel.items
       .filter((i) => i.unit === 'لتر')
       .map((i) => `<option value="${i.price}"${i.highlight ? ' selected' : ''}>${i.name}</option>`)

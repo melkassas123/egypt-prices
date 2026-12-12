@@ -20,6 +20,28 @@
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
+  // ---------------- number inputs: the first tap puts the cursor after the number,
+  // so typing 0 next to the default "1" gives "10" (not "01"), wherever in the box the tap lands.
+  function caretToEnd(el) {
+    var n = el.value.length;
+    try { el.setSelectionRange(n, n); } catch (e) {}
+  }
+  var numInputs = $$('input[inputmode="decimal"]');
+  for (var ni = 0; ni < numInputs.length; ni++) {
+    (function (el) {
+      var fresh = false;
+      el.addEventListener('focus', function () {
+        fresh = true;
+        setTimeout(function () { caretToEnd(el); }, 0);
+        setTimeout(function () { fresh = false; }, 500);
+      });
+      var settle = function () { if (fresh) { fresh = false; caretToEnd(el); } };
+      el.addEventListener('pointerup', settle);
+      el.addEventListener('mouseup', settle);
+      el.addEventListener('click', settle);
+    })(numInputs[ni]);
+  }
+
   // ---------------- values bound to the page (refreshed live)
   function valueOf(snap, kind, key, mult) {
     if (!snap) return null;
