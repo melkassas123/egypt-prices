@@ -252,6 +252,22 @@ function goldGrid(link, { full = false } = {}) {
   return `<div class="grid quad">${cards}${pound}${extra}</div>`;
 }
 
+// Eye-catching card that sends people to the gold-shop calculator, with a real example from today's price
+const ICON_RECEIPT = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></svg>`;
+function shopCta(link) {
+  const goldValue = cur.gold[21] * 10;
+  const quote = Math.ceil((goldValue * 1.09) / 500) * 500; // a typical-looking shop quote, rounded like shops do
+  const extra = quote - goldValue;
+  return `<a class="cta-shop" href="${link('gold-shop/')}">
+  <span class="cta-ic">${ICON_RECEIPT}</span>
+  <span class="cta-txt">
+    <strong>الصايغ قالك سعر؟ اعرف بتدفع كام زيادة</strong>
+    <small>مثال: 10 جرام عيار 21 بـ <bdi>${fmt(quote, 0)}</bdi> جنيه، فيهم <b><bdi>${fmt(extra, 0)}</bdi> جنيه</b> فوق سعر الذهب</small>
+  </span>
+  <span class="cta-go">احسبها<span aria-hidden="true"> ←</span></span>
+</a>`;
+}
+
 function ratesTable(link, exclude = null) {
   const rows = CURRENCIES.filter((c) => c.code !== exclude)
     .map(
@@ -397,7 +413,8 @@ ${bankCodes.includes('USD') ? `<section class="card" aria-labelledby="bk-h">
 <section class="card" aria-labelledby="gold-h">
   <h2 id="gold-h">أسعار الذهب اليوم</h2>
   ${goldGrid(link)}
-  <p class="note">بدون المصنعية. <a href="${link('gold/')}">كل أسعار الذهب ←</a> · <a href="${link('gold-shop/')}">حاسبة الذهب بالمصنعية ←</a></p>
+  <p class="note">بدون المصنعية. <a href="${link('gold/')}">كل أسعار الذهب ←</a></p>
+  ${shopCta(link)}
 </section>
 <section class="card" aria-labelledby="fuel-h">
   <h2 id="fuel-h">أسعار البنزين والسولار</h2>
@@ -436,6 +453,7 @@ pages.push({
   <p class="date">${esc(arDate(now))}</p>
   ${goldGrid(link, { full: true })}
   ${updatedLine()}
+  ${shopCta(link)}
   <p class="note">الأسعار محسوبة من السعر العالمي للأوقية (<bdi${B('g', 'ounceUsd', 2)}>${fmt(cur.gold.ounceUsd)}</bdi> دولار) وسعر الدولار (<bdi${B('r', 'USD', 2)}>${fmt(cur.rates.USD)}</bdi> جنيه)، ولا تشمل المصنعية أو الدمغة.</p>
 </section>
 <section class="card gold-calc" aria-labelledby="gc-h">
@@ -445,7 +463,7 @@ pages.push({
     <label class="field"><span>العيار</span><select id="gold-karat">${KARATS.map(({ k, label }) => `<option value="${k}"${k === 21 ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
   </div>
   <p class="conv-result" id="gold-result" aria-live="polite">قيمة 10 جرام عيار 21 = <strong><bdi>${fmt(cur.gold[21] * 10, 0)}</bdi> جنيه</strong></p>
-  <p class="note">القيمة بدون المصنعية. <a href="${link('gold-shop/')}">عندك سعر من الصايغ؟ احسب بتدفع كام زيادة ←</a></p>
+  <p class="note">القيمة بدون المصنعية.</p>
 </section>
 ${shareBlock('gold/', `أسعار الذهب النهارده في مصر 🪙
 عيار 24: *{g:24:0:1} جنيه*
