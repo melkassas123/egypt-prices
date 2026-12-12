@@ -7,6 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CURRENCIES } from './lib/currencies.mjs';
+import { parseBoard } from './lib/bank-parse.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LATEST = path.join(ROOT, 'data', 'latest.json');
@@ -140,11 +141,6 @@ const BANKS = [
   { id: 'banquemisr', name: 'بنك مصر', urls: ['https://www.banquemisr.com/en/Home/CAPITAL-MARKETS/Exchange-Rates-and-Currencies'] },
   { id: 'adib', name: 'مصرف أبوظبي الإسلامي', urls: ['https://www.adib.eg/Foreign-Currencies'] },
 ];
-const BANK_CCY = { 'us dollar': 'USD', 'us dollars': 'USD', euro: 'EUR', 'pound sterling': 'GBP', 'sterling pound': 'GBP', 'british pound': 'GBP',
-  'saudi riyal': 'SAR', 'saudi riyals': 'SAR', 'uae dirham': 'AED', 'emirati dirham': 'AED', 'kuwaiti dinar': 'KWD', 'kuwait dinar': 'KWD',
-  'qatari riyal': 'QAR', 'qatar riyal': 'QAR', 'omani riyal': 'OMR', 'bahraini dinar': 'BHD', 'jordanian dinar': 'JOD', 'swiss franc': 'CHF',
-  'canadian dollar': 'CAD', 'australian dollar': 'AUD', 'chinese yuan': 'CNY', 'chinese renminbi': 'CNY' };
-
 async function getText(url, timeoutMs = 20000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -157,37 +153,22 @@ async function getText(url, timeoutMs = 20000) {
   }
 }
 
-// Reads every table row as plain-text cells, finds rows whose first cell is a known currency,
-// and takes the first two non-zero numbers as buy / sell. Each value is checked against the market rate.
-function parseBoard(html, mid) {
-  const rates = {};
-  for (const row of html.matchAll(/<tr[\s\S]*?<\/tr>/gi)) {
-    const cells = [...row[0].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) =>
-      c[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(),
-    );
-    if (cells.length < 3) continue;
-    const code = BANK_CCY[cells[0].toLowerCase()];
-    if (!code || rates[code] || !mid[code]) continue;
-    const nums = cells.slice(1).map((c) => parseFloat(c.replace(/,/g, ''))).filter((n) => Number.isFinite(n) && n > 0);
-    if (nums.length < 2) continue;
-    const [buy, sell] = nums;
-    const ok = sell >= buy && Math.abs(buy / mid[code] - 1) < 0.06 && Math.abs(sell / mid[code] - 1) < 0.06;
-    if (ok) rates[code] = { buy, sell };
-  }
+function parseBoardStrict(html, mid) {
+  const rates = parseBoard(html, mid);
   if (!rates.USD) throw new Error('no valid USD row found');
   return rates;
 }
 
 async function fetchBanks(fxUsd, prevBanks = {}) {
   const mid = {};
-  for (const code of Object.values(BANK_CCY)) if (fxUsd[code]) mid[code] = fxUsd.EGP / fxUsd[code];
+  for (const code of ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD', 'QAR', 'OMR', 'BHD', 'JOD', 'CHF', 'CAD', 'AUD', 'CNY']) if (fxUsd[code]) mid[code] = fxUsd.EGP / fxUsd[code];
   const out = {};
   const now = new Date().toISOString();
   for (const b of BANKS) {
     let done = false;
     for (const url of b.urls) {
       try {
-        const rates = parseBoard(await getText(url), mid);
+        const rates = parseBoardStrict(await getText(url), mid);
         out[b.id] = { name: b.name, ref: !!b.ref, url, fetchedAt: now, rates };
         console.log(`✓ bank ${b.id}: ${Object.keys(rates).join(',')}  USD ${rates.USD.buy}/${rates.USD.sell}`);
         done = true;
