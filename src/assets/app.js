@@ -24,7 +24,10 @@
   // so typing 0 next to the default "1" gives "10" (not "01"), wherever in the box the tap lands.
   function caretToEnd(el) {
     var n = el.value.length;
-    try { el.setSelectionRange(n, n); } catch (e) {}
+    try {
+      if (el.selectionStart !== el.selectionEnd) return; // keep a selection the user made on purpose
+      el.setSelectionRange(n, n);
+    } catch (e) {}
   }
   var numInputs = $$('input[inputmode="decimal"]');
   for (var ni = 0; ni < numInputs.length; ni++) {
@@ -90,6 +93,7 @@
     ago();
     convert();
     calcGold();
+    calcShop();
     updateShare();
   }
 
@@ -143,6 +147,47 @@
     grams.addEventListener('input', calcGold);
     karat.addEventListener('change', calcGold);
     calcGold();
+  }
+
+  // ---------------- gold-shop calculator (what you pay above the gold value)
+  var gsW = $('gs-weight'), gsK = $('gs-karat'), gsV = $('gs-value');
+  function gsMode() { var r = document.querySelector('input[name="gs-mode"]:checked'); return r ? r.value : 'total'; }
+  function calcShop() {
+    if (!D || !gsW || !gsK || !gsV) return;
+    var w = parseNum(gsW.value), k = +gsK.value, v = parseNum(gsV.value), mode = gsMode();
+    var gram = D.gold[24] * k / 24;
+    var goldEl = $('gs-gold'), details = $('gs-details'), prompt = $('gs-prompt');
+    if (isNaN(w) || w <= 0) { goldEl.textContent = '—'; details.hidden = true; prompt.hidden = false; prompt.textContent = 'اكتب وزن صحيح بالجرام.'; return; }
+    var gold = w * gram;
+    goldEl.textContent = fmt(gold, 0);
+    if (gsV.value.trim() === '' || isNaN(v)) { details.hidden = true; prompt.hidden = false; prompt.textContent = 'اكتب السعر اللي قاله الصايغ عشان تشوف إنت بتدفع كام زيادة.'; return; }
+    var total = mode === 'total' ? v : w * (gram + v);
+    var extra = total - gold;
+    prompt.hidden = true; details.hidden = false;
+    $('gs-total').textContent = fmt(total, 0);
+    $('gs-extra').textContent = fmt(Math.max(extra, 0), 0);
+    $('gs-extra-g').textContent = fmt(Math.max(extra, 0) / w, 0);
+    $('gs-extra-pct').textContent = fmt(Math.max(extra, 0) / gold * 100, 1) + '%';
+    var gp = Math.min(100, gold / Math.max(total, gold) * 100);
+    $('gs-bar-gold').style.width = gp + '%';
+    $('gs-bar-extra').style.width = (100 - gp) + '%';
+    var resale = $('gs-resale');
+    if (extra < 0) {
+      resale.textContent = 'السعر ده أقل من قيمة الذهب الخام النهارده، اتأكد من الوزن والعيار والرقم.';
+    } else {
+      resale.innerHTML = 'لو بعت القطعة النهارده، هتاخد تقريبًا قيمة الذهب الخام (<bdi>' + fmt(gold, 0) + '</bdi> جنيه)، يعني الـ<bdi>' + fmt(extra, 0) + '</bdi> جنيه الزيادة مش هترجع.';
+    }
+  }
+  if (gsW && gsK && gsV) {
+    gsW.addEventListener('input', calcShop);
+    gsK.addEventListener('change', calcShop);
+    gsV.addEventListener('input', calcShop);
+    var modes = document.querySelectorAll('input[name="gs-mode"]');
+    for (var mi = 0; mi < modes.length; mi++) modes[mi].addEventListener('change', function () {
+      $('gs-value-label').textContent = gsMode() === 'total' ? 'السعر الإجمالي (جنيه)' : 'المصنعية للجرام (جنيه)';
+      gsV.value = ''; calcShop(); gsV.focus();
+    });
+    calcShop();
   }
 
   // ---------------- fuel cost calculator
