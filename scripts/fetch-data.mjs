@@ -1,0 +1,163 @@
+// Fetches the latest exchange rates and gold price, validates them,
+// and writes data/latest.json + data/history.json.
+//
+// Never publishes bad numbers: every source is sanity-checked, each has a
+// fallback, and if everything fails the previous good data is kept.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { CURRENCIES } from './lib/currencies.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const LATEST = path.join(ROOT, 'data', 'latest.json');
+const HISTORY = path.join(ROOT, 'data', 'history.json');
+const HISTORY_DAYS = 400;
+const NEEDED = ['EGP', ...CURRENCIES.map((c) => c.code)];
+
+async function getJSON(url, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'egypt-prices-site/1.0' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------- validation ----------
+function validateFx(usd) {
+  for (const code of NEEDED) {
+    const v = usd[code];
+    if (!Number.isFinite(v) || v <= 0) throw new Error(`missing/invalid rate for ${code}`);
+  }
+  if (usd.EGP < 10 || usd.EGP > 1000) throw new Error(`USD/EGP out of range: ${usd.EGP}`);
+  return usd;
+}
+function validateGold(xauUsd) {
+  if (!Number.isFinite(xauUsd) || xauUsd < 500 || xauUsd > 50000) throw new Error(`gold out of range: ${xauUsd}`);
+  return xauUsd;
+}
+function pick(rates) {
+  const out = {};
+  for (const code of NEEDED) out[code] = rates[code];
+  return out;
+}
+
+// ---------- sources ----------
+async function fxExchangeRateApi() {
+  const j = await getJSON('https://open.er-api.com/v6/latest/USD');
+  if (j.result !== 'success') throw new Error(`result=${j.result}`);
+  return {
+    source: 'exchangerate-api',
+    updatedAt: new Date(j.time_last_update_unix * 1000).toISOString(),
+    usd: validateFx(pick(j.rates)),
+  };
+}
+
+let fawazCache = null;
+async function fawazUsd() {
+  if (fawazCache) return fawazCache;
+  const urls = [
+    'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
+    'https://latest.currency-api.pages.dev/v1/currencies/usd.json',
+  ];
+  let lastErr;
+  for (const u of urls) {
+    try {
+      fawazCache = await getJSON(u);
+      return fawazCache;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
+
+async function fxFawaz() {
+  const j = await fawazUsd();
+  const upper = {};
+  for (const [k, v] of Object.entries(j.usd)) upper[k.toUpperCase()] = v;
+  return {
+    source: 'fawazahmed0-currency-api',
+    updatedAt: new Date(`${j.date}T00:00:00Z`).toISOString(),
+    usd: validateFx(pick(upper)),
+  };
+}
+
+async function goldGoldApi() {
+  const j = await getJSON('https://api.gold-api.com/price/XAU');
+  const price = Number(j.price);
+  return {
+    source: 'gold-api',
+    updatedAt: j.updatedAt ? new Date(j.updatedAt).toISOString() : new Date().toISOString(),
+    xauUsd: validateGold(price),
+  };
+}
+
+async function goldFawaz() {
+  const j = await fawazUsd();
+  const ouncesPerUsd = Number(j.usd.xau);
+  return {
+    source: 'fawazahmed0-currency-api',
+    updatedAt: new Date(`${j.date}T00:00:00Z`).toISOString(),
+    xauUsd: validateGold(1 / ouncesPerUsd),
+  };
+}
+
+async function firstWorking(label, fns) {
+  for (const fn of fns) {
+    try {
+      const r = await fn();
+      console.log(`✓ ${label}: ${r.source}`);
+      return r;
+    } catch (e) {
+      console.warn(`✗ ${label}: ${fn.name} failed — ${e.message}`);
+    }
+  }
+  return null;
+}
+
+async function readJSON(file, fallback) {
+  try {
+    return JSON.parse(await fs.readFile(file, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+function cairoDate(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(d); // YYYY-MM-DD
+}
+
+// ---------- main ----------
+const prev = await readJSON(LATEST, null);
+const fx = await firstWorking('exchange rates', [fxExchangeRateApi, fxFawaz]);
+const gold = await firstWorking('gold', [goldGoldApi, goldFawaz]);
+
+if (!fx && !prev?.fx) throw new Error('No exchange-rate data available and no previous data to fall back on.');
+if (!gold && !prev?.gold) throw new Error('No gold data available and no previous data to fall back on.');
+
+const now = new Date();
+const latest = {
+  fetchedAt: now.toISOString(),
+  fx: fx ?? { ...prev.fx, stale: true },
+  gold: gold ?? { ...prev.gold, stale: true },
+};
+if (fx) delete latest.fx.stale;
+if (gold) delete latest.gold.stale;
+
+await fs.mkdir(path.dirname(LATEST), { recursive: true });
+await fs.writeFile(LATEST, JSON.stringify(latest, null, 2) + '\n');
+
+// Daily snapshot (last value of each Cairo day) — used for "change vs yesterday".
+if (fx || gold) {
+  const history = await readJSON(HISTORY, { days: {} });
+  history.days[cairoDate(now)] = { usd: latest.fx.usd, xauUsd: latest.gold.xauUsd };
+  const keep = Object.keys(history.days).sort().slice(-HISTORY_DAYS);
+  history.days = Object.fromEntries(keep.map((k) => [k, history.days[k]]));
+  await fs.writeFile(HISTORY, JSON.stringify(history) + '\n');
+}
+
+console.log(`USD/EGP=${latest.fx.usd.EGP}  XAU/USD=${latest.gold.xauUsd}${latest.fx.stale || latest.gold.stale ? '  (some data stale — kept previous values)' : ''}`);

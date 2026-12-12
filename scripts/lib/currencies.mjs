@@ -1,0 +1,34 @@
+// Currencies shown on the site, in display order.
+// `unit` = how many units the price is quoted for (e.g. 100 Japanese yen).
+export const CURRENCIES = [
+  { code: 'USD', slug: 'usd', name: 'الدولار الأمريكي', short: 'دولار', flag: '🇺🇸', unit: 1 },
+  { code: 'EUR', slug: 'eur', name: 'اليورو', short: 'يورو', flag: '🇪🇺', unit: 1 },
+  { code: 'SAR', slug: 'sar', name: 'الريال السعودي', short: 'ريال سعودي', flag: '🇸🇦', unit: 1 },
+  { code: 'AED', slug: 'aed', name: 'الدرهم الإماراتي', short: 'درهم إماراتي', flag: '🇦🇪', unit: 1 },
+  { code: 'KWD', slug: 'kwd', name: 'الدينار الكويتي', short: 'دينار كويتي', flag: '🇰🇼', unit: 1 },
+  { code: 'GBP', slug: 'gbp', name: 'الجنيه الإسترليني', short: 'جنيه إسترليني', flag: '🇬🇧', unit: 1 },
+  { code: 'QAR', slug: 'qar', name: 'الريال القطري', short: 'ريال قطري', flag: '🇶🇦', unit: 1 },
+  { code: 'OMR', slug: 'omr', name: 'الريال العماني', short: 'ريال عماني', flag: '🇴🇲', unit: 1 },
+  { code: 'BHD', slug: 'bhd', name: 'الدينار البحريني', short: 'دينار بحريني', flag: '🇧🇭', unit: 1 },
+  { code: 'JOD', slug: 'jod', name: 'الدينار الأردني', short: 'دينار أردني', flag: '🇯🇴', unit: 1 },
+  { code: 'CNY', slug: 'cny', name: 'اليوان الصيني', short: 'يوان صيني', flag: '🇨🇳', unit: 1 },
+  { code: 'TRY', slug: 'try', name: 'الليرة التركية', short: 'ليرة تركية', flag: '🇹🇷', unit: 1 },
+  { code: 'CAD', slug: 'cad', name: 'الدولار الكندي', short: 'دولار كندي', flag: '🇨🇦', unit: 1 },
+  { code: 'AUD', slug: 'aud', name: 'الدولار الأسترالي', short: 'دولار أسترالي', flag: '🇦🇺', unit: 1 },
+  { code: 'CHF', slug: 'chf', name: 'الفرنك السويسري', short: 'فرنك سويسري', flag: '🇨🇭', unit: 1 },
+  { code: 'JPY', slug: 'jpy', name: 'الين الياباني', short: 'ين ياباني', flag: '🇯🇵', unit: 100 },
+];
+
+export const EGP = { code: 'EGP', name: 'الجنيه المصري', short: 'جنيه', flag: '🇪🇬', unit: 1 };
+
+// Gold karats shown, as fraction of pure (24k) gold.
+export const KARATS = [
+  { k: 24, label: 'عيار 24' },
+  { k: 22, label: 'عيار 22' },
+  { k: 21, label: 'عيار 21' },
+  { k: 18, label: 'عيار 18' },
+  { k: 14, label: 'عيار 14' },
+];
+
+export const TROY_OUNCE_GRAMS = 31.1034768;
+export const GOLD_POUND_GRAMS = 8; // الجنيه الذهب = 8 جرام عيار 21

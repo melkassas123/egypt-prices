@@ -1,0 +1,11 @@
+{
+  "name": "egypt-prices-site",
+  "private": true,
+  "description": "Static site: USD/EGP, other currencies and gold prices in Egypt, auto-updated hourly.",
+  "scripts": {
+    "fetch": "node scripts/fetch-data.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs --preview && npx --yes serve dist"
+  },
+  "engines": { "node": ">=20" }
+}
