@@ -49,22 +49,49 @@ const dayDate = (ymd) => new Date(ymd + 'T12:00:00Z');
 const egpPer = (code, usd) => (code === 'EGP' ? 1 : usd.EGP / usd[code]);
 const goldGram = (xauUsd, usd, k) => ((xauUsd * usd.EGP) / TROY_OUNCE_GRAMS) * (k / 24);
 
-function snapshot(usd, xauUsd) {
+// Gold shows the Egyptian market (الصاغة) price when we have a recent reading of it; if the last reading is
+// older, an estimate (international price + the last known local premium); with no reading at all, the
+// international price at the official dollar rate. Karats are priced from 21k by purity, as shops do.
+const LOCAL_FRESH_MS = 3 * 3600e3;
+const LOCAL_ESTIMATE_MS = 7 * 864e5;
+const gl = latest.goldLocal;
+const glAgeMs = gl ? new Date(latest.fetchedAt) - new Date(gl.fetchedAt) : Infinity;
+const goldMode = !gl ? 'intl' : glAgeMs <= LOCAL_FRESH_MS ? 'local' : glAgeMs <= LOCAL_ESTIMATE_MS ? 'estimate' : 'intl';
+const buyRatio = gl ? gl.buy21 / gl.sell21 : 1;
+
+function snapshot(usd, xauUsd, sell21 = null) {
   const rates = { EGP: 1 };
   for (const c of CURRENCIES) rates[c.code] = egpPer(c.code, usd);
+  const intl21 = goldGram(xauUsd, usd, 21);
+  const s21 = sell21 ?? intl21;
+  const b21 = sell21 ? s21 * buyRatio : s21;
   const gold = {};
-  for (const { k } of KARATS) gold[k] = goldGram(xauUsd, usd, k);
-  gold.pound = gold[21] * GOLD_POUND_GRAMS;
+  for (const { k } of KARATS) {
+    gold[k] = (s21 * k) / 21; // what a shop sells a gram for (no workmanship)
+    gold['b' + k] = (b21 * k) / 21; // what a shop pays for a gram
+  }
+  gold.pound = s21 * GOLD_POUND_GRAMS;
+  gold.bpound = b21 * GOLD_POUND_GRAMS;
   gold.ounceEgp = xauUsd * usd.EGP;
   gold.ounceUsd = xauUsd;
+  gold.intl21 = intl21; // international price of a gram of 21k at the official dollar rate
+  gold.premiumPct = (s21 / intl21 - 1) * 100; // how far the local market is above (+) or below (−) it
+  gold.premiumEgp = s21 - intl21;
+  gold.goldUsd = (s21 / intl21) * usd.EGP; // the dollar rate the local gold price implies
+  gold.local = sell21 ? 1 : 0;
   return { rates, gold };
 }
 const round = (obj, dp = 6) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, +v.toFixed(dp)]));
 
-const cur = snapshot(latest.fx.usd, latest.gold.xauUsd);
+const curIntl21 = goldGram(latest.gold.xauUsd, latest.fx.usd, 21);
+const curSell21 = goldMode === 'local' ? gl.sell21 : goldMode === 'estimate' ? curIntl21 * (1 + gl.premium) : null;
+const cur = snapshot(latest.fx.usd, latest.gold.xauUsd, curSell21);
 const today = cairoDay(now);
 const prevKey = Object.keys(history.days).filter((d) => d < today).sort().pop();
-const prev = prevKey ? snapshot(history.days[prevKey].usd, history.days[prevKey].xauUsd) : null;
+const pd = prevKey ? history.days[prevKey] : null;
+// Compare like with like: yesterday's local price if we have it, else yesterday's international price + today's premium
+const prevSell21 = !pd || !curSell21 ? null : pd.g21 ?? goldGram(pd.xauUsd, pd.usd, 21) * (curSell21 / curIntl21);
+const prev = pd ? snapshot(pd.usd, pd.xauUsd, prevSell21) : null;
 const yesterdayKey = cairoDay(new Date(now.getTime() - 864e5));
 const prevLabel = prevKey === yesterdayKey ? 'عن أمس' : prevKey ? `عن ${arShortDate(dayDate(prevKey))}` : '';
 
@@ -209,6 +236,47 @@ ${sub ? `<span class="pc-sub">${sub}</span>` : bind ? chip(bind, d, chipMode) : 
   return href ? `<a class="price-card ${accent}" href="${href}">${inner}</a>` : `<div class="price-card ${accent}">${inner}</div>`;
 }
 
+// How the Egyptian gold price compares with the international one (same wording as premLine() in app.js)
+function premLine(g) {
+  const p = g.premiumPct, a = Math.abs(p);
+  if (a < 0.5) return `سعر الذهب في مصر <strong>قريب من السعر العالمي</strong> (الفرق <bdi>${fmt(a, 1)}%</bdi>).`;
+  return `سعر الذهب في مصر <strong>${p > 0 ? 'أعلى' : 'أقل'} من السعر العالمي <span class="nw">بـ <bdi>${fmt(a, 1)}%</bdi></span></strong>، يعني <bdi>${fmt(Math.abs(g.premiumEgp), 0)}</bdi> جنيه ${p > 0 ? 'زيادة' : 'أقل'} في جرام عيار 21.`;
+}
+const premDiff = (g) => `<bdi>${g.premiumEgp >= 0 ? '+' : '−'}${fmt(Math.abs(g.premiumEgp), 0)}</bdi> جنيه <bdi>(${g.premiumPct >= 0 ? '+' : '−'}${fmt(Math.abs(g.premiumPct), 1)}%)</bdi>`;
+const glHours = Math.max(1, Math.round(glAgeMs / 3600e3));
+const estimateNote = goldMode === 'estimate' ? `<p class="note warn">آخر سعر وصلنا من الصاغة كان من ${glHours < 48 ? `${glHours} ساعة` : `${Math.round(glHours / 24)} يوم`}، فالأسعار دي تقديرية: السعر العالمي + فرق السوق المصري وقتها.</p>` : '';
+const goldSourceNote = goldMode === 'intl'
+  ? `الأسعار محسوبة من السعر العالمي للأوقية (<bdi${B('g', 'ounceUsd', 2)}>${fmt(cur.gold.ounceUsd)}</bdi> دولار) وسعر الدولار (<bdi${B('r', 'USD', 2)}>${fmt(cur.rates.USD)}</bdi> جنيه)، ولا تشمل المصنعية أو الدمغة.`
+  : 'الأسعار حسب سوق الصاغة في مصر (متوسط الأسعار المعلنة من أكثر من مصدر)، ولا تشمل المصنعية أو الدمغة.';
+
+// Gold page: local market vs international price, explained
+function premCard(link) {
+  if (goldMode === 'intl') return '';
+  return `<section class="card prem-card" id="prem" aria-labelledby="prem-h">
+  <h2 id="prem-h">الصاغة مقابل السعر العالمي</h2>
+  <dl class="sr-list prem-list">
+    <div><dt>جرام 21 في الصاغة</dt><dd><bdi${B('g', 21, 0)}>${fmt(cur.gold[21], 0)}</bdi> جنيه</dd></div>
+    <div><dt>جرام 21 بالسعر العالمي ودولار البنك</dt><dd><bdi${B('g', 'intl21', 0)}>${fmt(cur.gold.intl21, 0)}</bdi> جنيه</dd></div>
+    <div class="sr-total"><dt>الفرق</dt><dd data-prem="diff">${premDiff(cur.gold)}</dd></div>
+  </dl>
+  <p class="note">بمعنى تاني: الصاغة بتسعّر الذهب على دولار حوالي <strong><bdi${B('g', 'goldUsd', 2)}>${fmt(cur.gold.goldUsd)}</bdi> جنيه</strong>، بينما دولار البنك <strong><bdi${B('r', 'USD', 2)}>${fmt(cur.rates.USD)}</bdi> جنيه</strong>. الفرق ده بيتغير حسب العرض والطلب على الذهب في مصر.</p>
+  <p class="note">السعر العالمي للأوقية: <bdi${B('g', 'ounceUsd', 2)}>${fmt(cur.gold.ounceUsd)}</bdi> دولار.</p>
+  ${estimateNote}
+</section>`;
+}
+
+// Gold page: shop sell / buy prices per karat
+function buySellTable() {
+  if (goldMode === 'intl') return '';
+  const rows = KARATS.map(({ k, label }) => `<tr${k === 21 ? ' class="hl"' : ''}><td>${label}</td><td class="num"><bdi${B('g', k, 0)}>${fmt(cur.gold[k], 0)}</bdi></td><td class="num"><bdi${B('g', 'b' + k, 0)}>${fmt(cur.gold['b' + k], 0)}</bdi></td></tr>`).join('') +
+    `<tr><td>الجنيه الذهب</td><td class="num"><bdi${B('g', 'pound', 0)}>${fmt(cur.gold.pound, 0)}</bdi></td><td class="num"><bdi${B('g', 'bpound', 0)}>${fmt(cur.gold.bpound, 0)}</bdi></td></tr>`;
+  return `<section class="card" aria-labelledby="bs-h">
+  <h2 id="bs-h">سعر البيع والشراء في الصاغة</h2>
+  <table class="rates-table bs-table"><thead><tr><th scope="col">العيار</th><th scope="col" class="num">لو هتشتري</th><th scope="col" class="num">لو هتبيع</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="note">«لو هتشتري» هو سعر الجرام اللي بيبيع بيه الصايغ من غير مصنعية. «لو هتبيع» هو اللي بياخده منك لما تبيع ذهبك.</p>
+</section>`;
+}
+
 // Under the converter: the amount in grams of 21k gold, or (for small amounts) one gram's price in that currency
 // Real flag images (the same on every phone and computer; emoji flags don't show on many devices)
 const flagImg = (c, link) => `<img class="flag" src="${link('').replace(/index\.html$/, '')}assets/flags/${c.cc}.svg" alt="" width="24" height="18" loading="lazy" decoding="async">`;
@@ -249,8 +317,8 @@ function goldGrid(link, { full = false } = {}) {
     .join('');
   const pound = priceCard({ label: 'الجنيه الذهب', unit: 'جنيه', d: 0, bind: { kind: 'g', key: 'pound' }, accent: 'gold' });
   const extra = full
-    ? priceCard({ label: 'أوقية الذهب بالجنيه', unit: 'جنيه', d: 0, bind: { kind: 'g', key: 'ounceEgp' }, accent: 'gold' }) +
-      priceCard({ label: 'أوقية الذهب بالدولار', unit: 'دولار', d: 2, bind: { kind: 'g', key: 'ounceUsd' }, accent: 'gold' })
+    ? priceCard({ label: 'الأوقية عالميًا بالجنيه', unit: 'جنيه', d: 0, bind: { kind: 'g', key: 'ounceEgp' }, accent: 'gold' }) +
+      priceCard({ label: 'الأوقية عالميًا بالدولار', unit: 'دولار', d: 2, bind: { kind: 'g', key: 'ounceUsd' }, accent: 'gold' })
     : '';
   return `<div class="grid quad">${cards}${pound}${extra}</div>`;
 }
@@ -361,15 +429,18 @@ const faq = (items) =>
   `<section class="card faq" aria-labelledby="faq-h"><h2 id="faq-h">أسئلة شائعة</h2>${items.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>`;
 
 const FAQ_GENERAL = [
-  ['كم مرة يتم تحديث الأسعار؟', 'يتحدث الموقع تلقائيًا كل 15 دقيقة تقريبًا، والأرقام تتغير في الصفحة المفتوحة وحدها بدون إعادة تحميل. سعر الذهب العالمي يتغير مع كل تحديث، بينما يُحدِّث مزوّد أسعار العملات بياناته مرة يوميًا. أسعار الوقود والتضخم والفائدة تتغير فقط عند صدور قرار أو بيان رسمي.'],
+  ['كم مرة يتم تحديث الأسعار؟', 'يتحدث الموقع تلقائيًا كل 15 دقيقة تقريبًا، والأرقام تتغير في الصفحة المفتوحة وحدها بدون إعادة تحميل. أسعار الذهب تتغير مع كل تحديث، بينما يُحدِّث مزوّد أسعار العملات بياناته مرة يوميًا. أسعار الوقود والتضخم والفائدة تتغير فقط عند صدور قرار أو بيان رسمي.'],
   ['هل هذا هو سعر البنك؟', 'السعر المعروض هو متوسط سعر السوق للعملة. البنوك وشركات الصرافة تحدد سعرًا للشراء وآخر للبيع، وعادةً يختلفان قليلًا عن هذا السعر.'],
-  ['لماذا يختلف سعر الذهب عند الصاغة؟', 'سعر الجرام هنا محسوب من السعر العالمي لأوقية الذهب وسعر الدولار مقابل الجنيه. عند الشراء من محل الصاغة تُضاف المصنعية والدمغة وهامش ربح التاجر، وقد يختلف سعر السوق المحلي قليلًا حسب العرض والطلب.'],
+  ['لماذا يختلف سعر الذهب عند الصاغة؟', goldMode === 'intl'
+    ? 'سعر الجرام هنا محسوب من السعر العالمي لأوقية الذهب وسعر الدولار مقابل الجنيه. عند الشراء من محل الصاغة تُضاف المصنعية والدمغة وهامش ربح التاجر، وقد يختلف سعر السوق المحلي حسب العرض والطلب.'
+    : 'السعر المعروض هو سعر الذهب في سوق الصاغة المصري بدون مصنعية، وهو متوسط الأسعار المعلنة من أكثر من مصدر. عند الشراء من المحل تُضاف المصنعية والدمغة وهامش ربح التاجر، وعند البيع يدفع التاجر سعر الشراء، وهو أقل قليلًا من سعر البيع.'],
   ['ما هو الجنيه الذهب؟', 'الجنيه الذهب وزنه 8 جرامات من الذهب عيار 21، لذلك سعره يساوي تقريبًا 8 أضعاف سعر جرام عيار 21، بالإضافة إلى المصنعية.'],
 ];
 const FAQ_GOLD = [
   ['ما الفرق بين عيار 24 و21 و18؟', 'العيار يوضح نسبة الذهب الخالص في القطعة: عيار 24 ذهب خالص تقريبًا، وعيار 21 فيه 87.5% ذهب، وعيار 18 فيه 75% ذهب. لذلك سعر جرام عيار 21 = سعر جرام عيار 24 × 21 ÷ 24.'],
   FAQ_GENERAL[2],
   FAQ_GENERAL[3],
+  ['لماذا يختلف سعر الذهب في مصر عن السعر العالمي؟', 'سعر الصاغة في مصر يتحدد حسب العرض والطلب في السوق المحلي، لذلك قد يكون أعلى أو أقل من السعر العالمي محسوبًا بسعر الدولار في البنك. غالبًا يكون أعلى عندما يزيد الطلب على الذهب للادخار أو عندما يتوقع الناس تراجع الجنيه. نعرض هذا الفرق بالجنيه وبالنسبة المئوية في صفحة الذهب.'],
   ['ما هي أوقية الذهب؟', 'الأوقية (أونصة تروي) تساوي 31.1 جرامًا تقريبًا، وهي الوحدة التي يُسعَّر بها الذهب عالميًا بالدولار.'],
 ];
 const FAQ_FUEL = [
@@ -445,7 +516,8 @@ ${converter('USD', 'EGP', 1)}
 <section class="card home-sec" aria-labelledby="gold-h">
   ${secHead('gold-h', 'gold', 't-gold', 'الذهب', link('gold/'), 'كل العيارات')}
   ${goldGrid(link)}
-  <p class="note">الأسعار من غير مصنعية.</p>
+  ${goldMode === 'intl' ? '<p class="note">الأسعار من غير مصنعية.</p>' : `<p class="prem" data-prem="line">${premLine(cur.gold)}</p>
+  <p class="note">أسعار الصاغة من غير مصنعية${goldMode === 'estimate' ? ' (تقديرية)' : ''} · <a href="${link('gold/')}#prem">ليه مختلفة عن السعر العالمي؟</a></p>`}
   ${shopCta(link)}
 </section>
 
@@ -485,10 +557,13 @@ pages.push({
   <h1>سعر الذهب اليوم في مصر</h1>
   <p class="date">${esc(arDate(now))}</p>
   ${goldGrid(link, { full: true })}
+  ${goldMode === 'intl' ? '' : `<p class="prem" data-prem="line">${premLine(cur.gold)}</p>`}
   ${updatedLine()}
   ${shopCta(link)}
-  <p class="note">الأسعار محسوبة من السعر العالمي للأوقية (<bdi${B('g', 'ounceUsd', 2)}>${fmt(cur.gold.ounceUsd)}</bdi> دولار) وسعر الدولار (<bdi${B('r', 'USD', 2)}>${fmt(cur.rates.USD)}</bdi> جنيه)، ولا تشمل المصنعية أو الدمغة.</p>
+  <p class="note">${goldSourceNote}</p>
 </section>
+${premCard(link)}
+${buySellTable()}
 <section class="card gold-calc" aria-labelledby="gc-h">
   <h2 id="gc-h">حاسبة الذهب</h2>
   <div class="conv-row">
@@ -546,7 +621,7 @@ pages.push({
     <p class="sr-note" id="gs-resale"></p>
   </div>
   <p class="shop-prompt" id="gs-prompt">اكتب الرقم اللي قاله الصايغ، وهنقولك بتدفع كام فوق سعر الذهب.</p>
-  <p class="note">سعر الجرام هنا محسوب من السعر العالمي للذهب، وسعر السوق المحلي ممكن يختلف شوية. الزيادة بتشمل المصنعية والدمغة وهامش التاجر.</p>
+  <p class="note">${goldMode === 'intl' ? 'سعر الجرام هنا محسوب من السعر العالمي للذهب، وسعر السوق المحلي ممكن يختلف شوية.' : 'سعر الجرام هنا هو سعر الصاغة في مصر من غير مصنعية.'} الزيادة بتشمل المصنعية والدمغة وهامش التاجر.</p>
 </section>
 <section class="card prose" aria-labelledby="gs-tips">
   <h2 id="gs-tips">نصايح قبل ما تشتري</h2>
@@ -691,10 +766,10 @@ const textPage = (pathKey, title, description, html) =>
 textPage('about/', 'عن الموقع', `${config.siteName}: موقع مجاني لأسعار الدولار والعملات والذهب والوقود في مصر.`, `
 <p><strong>${esc(config.siteName)}</strong> موقع مجاني يعرض سعر الدولار والعملات الأجنبية مقابل الجنيه المصري، وأسعار الذهب بكل العيارات، وأسعار البنزين والسولار، ومعدلات التضخم والفائدة في مصر، بدون تسجيل وبدون تطبيقات.</p>
 <h2>من أين تأتي الأرقام؟</h2>
-<p>أسعار العملات من مصادر بيانات أسعار صرف مفتوحة، وسعر الذهب العالمي من مزوّد بيانات المعادن gold-api.com. نحسب سعر جرام الذهب بالجنيه من سعر الأوقية بالدولار وسعر الدولار مقابل الجنيه، ثم حسب نسبة الذهب في كل عيار.</p>
+<p>أسعار العملات من مصادر بيانات أسعار صرف مفتوحة. أسعار الذهب في مصر هي متوسط الأسعار المعلنة لسوق الصاغة على أكثر من موقع متخصص، وتُحسب باقي العيارات من عيار 21 حسب نسبة الذهب في كل عيار. سعر الذهب العالمي من مزوّد بيانات المعادن gold-api.com، ونقارن بينه وبين سعر الصاغة لنوضح الفرق بين السوق المحلي والسعر العالمي.</p>
 <p>أسعار الوقود من قرارات ${esc(fuel.decidedBy)}. معدلات التضخم من الجهاز المركزي للتعبئة العامة والإحصاء والبنك المركزي المصري، وأسعار الفائدة من قرارات لجنة السياسة النقدية بالبنك المركزي المصري.</p>
 <h2>كم مرة تتحدث الأرقام؟</h2>
-<p>يتحدث الموقع تلقائيًا كل 15 دقيقة تقريبًا. سعر الذهب العالمي يتغير مع كل تحديث، وأسعار العملات يُحدِّثها المزوّد مرة يوميًا. أسعار الوقود والتضخم والفائدة نحدّثها عند صدور القرارات والبيانات الرسمية.</p>
+<p>يتحدث الموقع تلقائيًا كل 15 دقيقة تقريبًا. أسعار الذهب تتغير مع كل تحديث، وأسعار العملات يُحدِّثها المزوّد مرة يوميًا. أسعار الوقود والتضخم والفائدة نحدّثها عند صدور القرارات والبيانات الرسمية.</p>
 <h2>تنبيه</h2>
 <p>الأرقام المعروضة استرشادية للمعلومة فقط، وقد تختلف عن أسعار البيع والشراء في البنوك وشركات الصرافة ومحلات الصاغة. الموقع لا يقدم نصائح مالية أو استثمارية.</p>`);
 
@@ -770,4 +845,4 @@ await fs.writeFile(
 );
 await fs.writeFile(path.join(DIST, '.nojekyll'), '');
 
-console.log(`Built ${pages.length} pages → dist/  (USD=${fmt(cur.rates.USD)} EGP, gold21=${fmt(cur.gold[21], 0)} EGP${prev ? `, vs ${prevKey}` : ', no previous day yet'}${PREVIEW ? ', PREVIEW' : ''})`);
+console.log(`Built ${pages.length} pages → dist/  (USD=${fmt(cur.rates.USD)} EGP, gold21=${fmt(cur.gold[21], 0)} EGP (${goldMode}, ${cur.gold.premiumPct >= 0 ? '+' : ''}${fmt(cur.gold.premiumPct, 1)}% vs intl)${prev ? `, vs ${prevKey}` : ', no previous day yet'}${PREVIEW ? ', PREVIEW' : ''})`);

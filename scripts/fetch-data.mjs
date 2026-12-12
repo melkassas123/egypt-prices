@@ -6,7 +6,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CURRENCIES } from './lib/currencies.mjs';
+import { CURRENCIES, TROY_OUNCE_GRAMS } from './lib/currencies.mjs';
+import { LOCAL_GOLD_SOURCES, combineLocal } from './lib/gold-local.mjs';
 import { parseBoard } from './lib/bank-parse.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -186,6 +187,31 @@ async function fetchBanks(fxUsd, prevBanks = {}) {
   return out;
 }
 
+// Egyptian market (الصاغة) gold price: the median of several public price pages.
+// intl21 = the international price of a gram of 21k at the official dollar rate, used to reject bad readings
+// and to record how far the local market is above (or below) the international price.
+async function fetchLocalGold(intl21, prevLocal) {
+  const now = Date.now();
+  const readings = await Promise.all(LOCAL_GOLD_SOURCES.map(async (s) => {
+    try {
+      const r = s.parse(await getText(s.url), now);
+      console.log(`✓ local gold ${s.id}: 21k sell ${r.sell} / buy ${r.buy}`);
+      return { id: s.id, ...r };
+    } catch (e) {
+      console.warn(`✗ local gold ${s.id}: ${e.message}`);
+      return null;
+    }
+  }));
+  const c = combineLocal(readings.filter(Boolean), intl21);
+  if (!c) {
+    console.warn('✗ local gold: no usable reading, keeping the last one');
+    return prevLocal ? { ...prevLocal, stale: true } : null;
+  }
+  const premium = c.sell21 / intl21 - 1;
+  console.log(`✓ local gold: 21k ${c.sell21}/${c.buy21} from ${c.used.join(', ')} (${(premium * 100).toFixed(2)}% vs international)`);
+  return { sell21: c.sell21, buy21: c.buy21, sources: c.used, fetchedAt: new Date(now).toISOString(), premium: +premium.toFixed(5) };
+}
+
 // ---------- main ----------
 const prev = await readJSON(LATEST, null);
 // Gold is checked every run (~15 min). Exchange-rate providers only update daily and ask for
@@ -212,14 +238,20 @@ if (fx) delete latest.fx.stale;
 if (gold) delete latest.gold.stale;
 
 latest.banks = await fetchBanks(latest.fx.usd, prev?.banks || {});
+const intl21 = ((latest.gold.xauUsd * latest.fx.usd.EGP) / TROY_OUNCE_GRAMS) * (21 / 24);
+latest.goldLocal = await fetchLocalGold(intl21, prev?.goldLocal);
+if (!latest.goldLocal) delete latest.goldLocal;
+const localFresh = !!latest.goldLocal && !latest.goldLocal.stale;
 
 await fs.mkdir(path.dirname(LATEST), { recursive: true });
 await fs.writeFile(LATEST, JSON.stringify(latest, null, 2) + '\n');
 
 // Daily snapshot (last value of each Cairo day) — used for "change vs yesterday".
-if (fx || gold) {
+if (fx || gold || localFresh) {
   const history = await readJSON(HISTORY, { days: {} });
-  history.days[cairoDate(now)] = { usd: latest.fx.usd, xauUsd: latest.gold.xauUsd };
+  const day = cairoDate(now);
+  const g21 = localFresh ? latest.goldLocal.sell21 : history.days[day]?.g21; // local 21k sell price, for "change vs yesterday"
+  history.days[day] = { usd: latest.fx.usd, xauUsd: latest.gold.xauUsd, ...(g21 ? { g21 } : {}) };
   const keep = Object.keys(history.days).sort().slice(-HISTORY_DAYS);
   history.days = Object.fromEntries(keep.map((k) => [k, history.days[k]]));
   await fs.writeFile(HISTORY, JSON.stringify(history) + '\n');

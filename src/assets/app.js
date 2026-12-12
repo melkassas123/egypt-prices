@@ -88,6 +88,21 @@
       : arrow + ' ' + (mode === 'full' ? verb : '<span class="sr-only">' + verb + '</span>') + ' <bdi>' + fmt(Math.abs(diff), d) + '</bdi> <bdi>(' + fmt(Math.abs(pct), 2) + '%)</bdi>' + label;
     return { cls: 'chg ' + (up ? 'up' : 'down'), html: html };
   }
+  // How the Egyptian gold price compares with the international one (same wording as premLine() in build.mjs)
+  function premLine(g) {
+    var p = g.premiumPct, a = Math.abs(p);
+    if (a < 0.5) return 'سعر الذهب في مصر <strong>قريب من السعر العالمي</strong> (الفرق <bdi>' + fmt(a, 1) + '%</bdi>).';
+    return 'سعر الذهب في مصر <strong>' + (p > 0 ? 'أعلى' : 'أقل') + ' من السعر العالمي <span class="nw">بـ <bdi>' + fmt(a, 1) + '%</bdi></span></strong>، يعني <bdi>' +
+      fmt(Math.abs(g.premiumEgp), 0) + '</bdi> جنيه ' + (p > 0 ? 'زيادة' : 'أقل') + ' في جرام عيار 21.';
+  }
+  function premDiff(g) {
+    return '<bdi>' + (g.premiumEgp >= 0 ? '+' : '−') + fmt(Math.abs(g.premiumEgp), 0) + '</bdi> جنيه <bdi>(' + (g.premiumPct >= 0 ? '+' : '−') + fmt(Math.abs(g.premiumPct), 1) + '%)</bdi>';
+  }
+  function paintPrem() {
+    if (!D || !D.gold || D.gold.premiumPct == null) return;
+    var els = $$('[data-prem]');
+    for (var i = 0; i < els.length; i++) els[i].innerHTML = els[i].getAttribute('data-prem') === 'diff' ? premDiff(D.gold) : premLine(D.gold);
+  }
   function paint() {
     var els = $$('[data-b]');
     for (var i = 0; i < els.length; i++) {
@@ -117,6 +132,7 @@
     calcGold();
     calcShop();
     paintBanks();
+    paintPrem();
     if (D.banks) paintBest();
     updateShare();
   }
@@ -262,9 +278,12 @@
     $('gs-bar-gold').style.width = gp + '%';
     $('gs-bar-extra').style.width = (100 - gp) + '%';
     $('gs-per-gram').innerHTML = 'للجرام: <bdi>' + fmt(gram, 0) + '</bdi> ذهب + <bdi>' + fmt(ex / w, 0) + '</bdi> زيادة = <strong><bdi>' + fmt(total / w, 0) + '</bdi> جنيه</strong>';
-    $('gs-resale').textContent = extra < 0
+    var resale = D.gold.local && D.gold['b' + k] ? w * D.gold['b' + k] : 0;
+    $('gs-resale').innerHTML = extra < 0
       ? 'الرقم ده أقل من قيمة الذهب الخام النهارده، اتأكد من الوزن والعيار ونوع السعر.'
-      : 'لو بعت القطعة النهارده هتاخد تقريبًا قيمة الذهب الخام بس، والزيادة مش بترجع.';
+      : resale
+        ? 'لو بعت القطعة دي النهارده هتاخد تقريبًا <strong><bdi>' + fmt(resale, 0) + '</bdi> جنيه</strong> (سعر شراء الصايغ للذهب)، والمصنعية والزيادة مش بترجع.'
+        : 'لو بعت القطعة النهارده هتاخد تقريبًا قيمة الذهب الخام بس، والزيادة مش بترجع.';
   }
   if (gsW && gsV) {
     gsW.addEventListener('input', calcShop);
