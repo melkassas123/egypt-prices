@@ -66,10 +66,12 @@ async function fawazUsd() {
   let lastErr;
   for (const u of urls) {
     try {
-      fawazCache = await getJSON(u);
+      const j = await getJSON(u);
+      if (!j || typeof j.usd !== 'object' || !j.date) throw new Error('unexpected response');
+      fawazCache = j;
       return fawazCache;
     } catch (e) {
-      lastErr = e;
+      lastErr = e; // try the mirror
     }
   }
   throw lastErr;
