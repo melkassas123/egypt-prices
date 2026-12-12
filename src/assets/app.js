@@ -117,6 +117,7 @@
     calcGold();
     calcShop();
     paintBanks();
+    if (D.banks) paintBest();
     updateShare();
   }
 
@@ -196,6 +197,30 @@
       var html = bankRowsHTML(tables[i].getAttribute('data-bank-table'));
       if (html) tables[i].querySelector('tbody').innerHTML = html;
     }
+  }
+  function paintBest() {
+    var boxes = $$('[data-bank-best]');
+    for (var i = 0; i < boxes.length; i++) {
+      var code = boxes[i].getAttribute('data-bank-best'), trade = [];
+      for (var id in D.banks) if (!D.banks[id].ref && D.banks[id].rates && D.banks[id].rates[code]) trade.push(D.banks[id]);
+      if (trade.length < 2) continue;
+      var bb = trade[0], bs = trade[0];
+      trade.forEach(function (b) { if (b.rates[code].buy > bb.rates[code].buy) bb = b; if (b.rates[code].sell < bs.rates[code].sell) bs = b; });
+      var t = boxes[i].querySelectorAll('.best');
+      t[0].querySelector('strong').innerHTML = '<bdi>' + fmt(bb.rates[code].buy, 2) + '</bdi>';
+      t[0].querySelector('small').textContent = 'أعلى سعر شراء · ' + bb.name;
+      t[1].querySelector('strong').innerHTML = '<bdi>' + fmt(bs.rates[code].sell, 2) + '</bdi>';
+      t[1].querySelector('small').textContent = 'أرخص سعر بيع · ' + bs.name;
+    }
+  }
+  var expanders = $$('[data-expand]');
+  for (var ex = 0; ex < expanders.length; ex++) {
+    expanders[ex].addEventListener('click', function () {
+      var tbl = $(this.getAttribute('data-expand'));
+      var open = tbl.classList.toggle('collapsed') === false;
+      this.setAttribute('aria-expanded', open ? 'true' : 'false');
+      this.textContent = open ? this.getAttribute('data-less') : this.getAttribute('data-more');
+    });
   }
   var ccyPick = $('bank-ccy');
   if (ccyPick) {

@@ -228,7 +228,7 @@ function converter(fromCode = 'USD', toCode = 'EGP', amount = 1) {
   const fromC = allCurrencies.find((c) => c.code === fromCode);
   const toC = allCurrencies.find((c) => c.code === toCode);
   return `<section class="card converter" id="converter" aria-labelledby="conv-h">
-<h2 id="conv-h">محوّل العملات</h2>
+${secHead('conv-h', 'calc', 't-brand', 'محوّل العملات', '', '')}
 <label class="field"><span>المبلغ</span><input id="conv-amount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${amount}" aria-label="المبلغ"></label>
 <div class="conv-row">
   <label class="field f-from"><span>من</span><select id="conv-from">${opts(fromCode)}</select></label>
@@ -265,19 +265,20 @@ function shopCta(link) {
 </a>`;
 }
 
-function ratesTable(link, exclude = null) {
-  const rows = CURRENCIES.filter((c) => c.code !== exclude)
+function ratesTable(link, exclude = null, limit = 0) {
+  const list = CURRENCIES.filter((c) => c.code !== exclude);
+  const rows = list
     .map(
-      (c) => `<tr>
+      (c, i) => `<tr${limit && i >= limit ? ' class="more"' : ''}>
 <td><a href="${link(c.slug + '/')}">${flagImg(c, link)}${c.name}${c.unit > 1 ? ` <small>(لكل ${c.unit})</small>` : ''}</a></td>
 <td class="num"><bdi${B('r', c.code, 2, c.unit)}>${fmt(cur.rates[c.code] * c.unit)}</bdi></td>
 <td class="num">${chip({ kind: 'r', key: c.code }, 2, 'mini')}</td>
 </tr>`,
     )
     .join('');
-  return `<table class="rates-table">
+  return `<table class="rates-table${limit ? ' collapsed' : ''}"${limit ? ' id="rates-all"' : ''}>
 <thead><tr><th scope="col">العملة</th><th scope="col" class="num">السعر بالجنيه</th><th scope="col" class="num">التغيّر</th></tr></thead>
-<tbody>${rows}</tbody></table>`;
+<tbody>${rows}</tbody></table>${limit && list.length > limit ? `<button type="button" class="show-more" data-expand="rates-all" aria-expanded="false" data-more="اعرض كل العملات (${list.length})" data-less="اعرض أقل">اعرض كل العملات (${list.length})</button>` : ''}`;
 }
 
 // ---- fuel
@@ -382,6 +383,36 @@ const FAQ_ECON = [
   ['ما هو سعر عائد الإيداع والإقراض لليلة واحدة؟', 'هما سعرا الفائدة الأساسيان اللذان يحددهما البنك المركزي المصري (يُسمَّيان أيضًا «الكوريدور»). على أساسهما تتحرك فوائد الودائع والشهادات والقروض في البنوك.'],
 ];
 
+// ---------------------------------------------------------------- home page building blocks
+const ic = (inner) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const ICONS = {
+  money: ic('<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>'),
+  bank: ic('<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>'),
+  gold: ic('<path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"/><path d="M15 6h1v4"/><path d="m6.134 14.768.866-.5 2 3.464"/><circle cx="16" cy="8" r="6"/>'),
+  fuel: ic('<path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0v-6.998a2 2 0 0 0-.59-1.42L18 5"/><path d="M14 21V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16"/><path d="M2 21h13"/><path d="M3 9h11"/>'),
+  econ: ic('<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>'),
+  calc: ic('<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>'),
+};
+// Same header on every home section: colored icon, title, "all" link
+const secHead = (id, icon, tone, title, href, more) =>
+  `<div class="sec-head"><h2 id="${id}"><span class="sec-ic ${tone}">${ICONS[icon]}</span>${title}</h2>${href ? `<a class="sec-more" href="${href}">${more}<span aria-hidden="true"> ←</span></a>` : ''}</div>`;
+// Small summary tile for the top of the home page
+const sumTile = ({ href, icon, tone, label, valueHtml, unit, foot }) =>
+  `<a class="sum ${tone}" href="${href}"><span class="sum-top"><span class="sec-ic ${tone}">${ICONS[icon]}</span><span class="sum-label">${label}</span></span><span class="sum-val">${valueHtml} <small>${unit}</small></span><span class="sum-foot">${foot}</span></a>`;
+// Compact label/value tile (fuel, economy)
+const miniTile = (label, valueHtml, unit, accent = '') => `<div class="mini ${accent}"><span>${label}</span><strong>${valueHtml}${unit ? ` <small>${unit}</small>` : ''}</strong></div>`;
+// Best dollar rates across banks (live-updated in the browser)
+function bestBankTiles(code = 'USD') {
+  const trade = banks.filter((b) => !b.ref && b.rates[code]);
+  if (trade.length < 2) return '';
+  const bb = trade.reduce((a, b) => (b.rates[code].buy > a.rates[code].buy ? b : a));
+  const bs = trade.reduce((a, b) => (b.rates[code].sell < a.rates[code].sell ? b : a));
+  return `<div class="best-grid" data-bank-best="${code}">
+  <div class="best b-buy-t"><span>لو هتبيع دولار</span><strong><bdi>${fmt(bb.rates[code].buy)}</bdi></strong><small>أعلى سعر شراء · ${esc(bb.name)}</small></div>
+  <div class="best b-sell-t"><span>لو هتشتري دولار</span><strong><bdi>${fmt(bs.rates[code].sell)}</bdi></strong><small>أرخص سعر بيع · ${esc(bs.name)}</small></div>
+</div>`;
+}
+
 // ---------------------------------------------------------------- pages
 const pages = [];
 
@@ -389,47 +420,52 @@ pages.push({
   pathKey: '',
   live: true,
   title: `سعر الدولار والذهب اليوم في مصر | ${config.siteName}`,
-  description: `سعر الدولار اليوم في مصر ${fmt(cur.rates.USD)} جنيه، وجرام الذهب عيار 21 بـ ${fmt(cur.gold[21], 0)} جنيه، وبنزين 92 بـ ${fmtP(fuelByKey.b92.price)} جنيه. أسعار العملات والذهب والوقود مع محوّل عملات، بتحديث تلقائي.`,
+  description: `سعر الدولار اليوم في مصر ${fmt(cur.rates.USD)} جنيه، وجرام الذهب عيار 21 بـ ${fmt(cur.gold[21], 0)} جنيه، وبنزين 92 بـ ${fmtP(fuelByKey.b92.price)} جنيه. أسعار العملات والبنوك والذهب والوقود مع محوّل عملات، بتحديث تلقائي.`,
   body: (link) => `
-<section class="hero">
-  <h1>سعر الدولار والذهب اليوم في مصر</h1>
+<section class="hero home-hero" aria-labelledby="sum-h">
+  <h1 id="sum-h">سعر الدولار والذهب اليوم في مصر</h1>
   <p class="date">${esc(arDate(now))}</p>
-  <div class="grid two">
-    ${priceCard({ label: `${flagImg(CURRENCIES[0], link)}الدولار الأمريكي`, unit: 'جنيه', bind: { kind: 'r', key: 'USD' }, href: link('usd/'), accent: 'accent' })}
-    ${priceCard({ label: 'جرام الذهب عيار 21', unit: 'جنيه', d: 0, bind: { kind: 'g', key: 21 }, href: link('gold/'), accent: 'gold hl' })}
+  <div class="sum-grid">
+    ${sumTile({ href: link('usd/'), icon: 'money', tone: 't-brand', label: 'الدولار', valueHtml: `<bdi${B('r', 'USD', 2)}>${fmt(cur.rates.USD)}</bdi>`, unit: 'جنيه', foot: chip({ kind: 'r', key: 'USD' }, 2) })}
+    ${sumTile({ href: link('gold/'), icon: 'gold', tone: 't-gold', label: 'ذهب عيار 21', valueHtml: `<bdi${B('g', 21, 0)}>${fmt(cur.gold[21], 0)}</bdi>`, unit: 'جنيه', foot: chip({ kind: 'g', key: 21 }, 0) })}
+    ${sumTile({ href: link('fuel/'), icon: 'fuel', tone: 't-fuel', label: 'بنزين 92', valueHtml: `<bdi>${fmt(fuelByKey.b92.price)}</bdi>`, unit: 'جنيه', foot: `<span class="chg flat">من ${esc(arShortDate(dayDate(fuel.effectiveDate)).replace(/ \d{4}$/, ''))}</span>` })}
+    ${sumTile({ href: link('economy/'), icon: 'econ', tone: 't-econ', label: 'التضخم', valueHtml: `<bdi>${fmt(inf.urbanAnnual, 1)}%</bdi>`, unit: '', foot: `<span class="chg flat">${esc(infMonth)}</span>` })}
   </div>
   ${updatedLine()}
 </section>
+
 ${converter('USD', 'EGP', 1)}
-${bankCodes.includes('USD') ? `<section class="card" aria-labelledby="bk-h">
-  <h2 id="bk-h">سعر الدولار في البنوك</h2>
-  ${bankTable('USD')}
-  ${bankHelp}
-  <p class="note"><a href="${link('banks/')}">كل العملات في البنوك ←</a></p>
-</section>` : ''}
-<section class="card" aria-labelledby="gold-h">
-  <h2 id="gold-h">أسعار الذهب اليوم</h2>
+
+<section class="card home-sec" aria-labelledby="cur-h">
+  ${secHead('cur-h', 'money', 't-brand', 'الدولار والعملات', bankCodes.length ? link('banks/') : '', 'أسعار البنوك')}
+  ${bankCodes.includes('USD') ? bestBankTiles('USD') : ''}
+  ${ratesTable(link, null, 6)}
+</section>
+
+<section class="card home-sec" aria-labelledby="gold-h">
+  ${secHead('gold-h', 'gold', 't-gold', 'الذهب', link('gold/'), 'كل العيارات')}
   ${goldGrid(link)}
-  <p class="note">بدون المصنعية. <a href="${link('gold/')}">كل أسعار الذهب ←</a></p>
+  <p class="note">الأسعار من غير مصنعية.</p>
   ${shopCta(link)}
 </section>
-<section class="card" aria-labelledby="fuel-h">
-  <h2 id="fuel-h">أسعار البنزين والسولار</h2>
-  ${fuelCards(['b92', 'b95', 'b80', 'diesel'])}
-  <p class="note">سارية من ${fuelEffective}. <a href="${link('fuel/')}">كل أسعار الوقود وحاسبة التفويل ←</a></p>
-</section>
-<section class="card" id="currencies" aria-labelledby="cur-h">
-  <h2 id="cur-h">أسعار العملات مقابل الجنيه المصري</h2>
-  ${ratesTable(link)}
-</section>
-<section class="card" aria-labelledby="econ-h">
-  <h2 id="econ-h">التضخم والفائدة</h2>
-  <div class="grid two">
-    ${pctCard('التضخم في المدن', inf.urbanAnnual, `${infMonth} · ${prevMonth}: ${pctB(inf.urbanAnnualPrev)}`)}
-    ${pctCard('فائدة الإيداع', cbe.deposit, `البنك المركزي · منذ ${arShortDate(dayDate(cbe.decisionDate))}`)}
+
+<section class="card home-sec" aria-labelledby="fuel-h">
+  ${secHead('fuel-h', 'fuel', 't-fuel', 'البنزين والسولار', link('fuel/'), 'كل الأسعار')}
+  <div class="mini-grid">
+    ${['b92', 'b95', 'b80', 'diesel'].map((k) => miniTile(fuelByKey[k].name, `<bdi>${fmt(fuelByKey[k].price)}</bdi>`, 'جنيه/لتر', k === 'b92' ? 'hl' : '')).join('')}
   </div>
-  <p class="note"><a href="${link('economy/')}">كل المؤشرات وماذا تعني لفلوسك ←</a></p>
+  <p class="note">سارية من ${fuelEffective}.</p>
 </section>
+
+<section class="card home-sec" aria-labelledby="econ-h">
+  ${secHead('econ-h', 'econ', 't-econ', 'التضخم والفائدة', link('economy/'), 'التفاصيل')}
+  <div class="mini-grid">
+    ${miniTile('التضخم السنوي', `<bdi>${fmt(inf.urbanAnnual, 1)}%</bdi>`, '')}
+    ${miniTile('فائدة الإيداع', `<bdi>${fmt(cbe.deposit, 1)}%</bdi>`, '')}
+  </div>
+  <p class="note">التضخم في المدن لشهر ${esc(infMonth)} · الفائدة حسب آخر قرار للبنك المركزي.</p>
+</section>
+
 ${shareBlock('', `سعر الدولار والذهب النهارده في مصر 🇪🇬
 💵 الدولار: *{r:USD:2:1} جنيه*
 🪙 جرام الذهب عيار 21: *{g:21:0:1} جنيه*
