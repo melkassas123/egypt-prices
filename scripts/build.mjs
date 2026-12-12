@@ -255,15 +255,9 @@ function goldGrid(link, { full = false } = {}) {
 // Eye-catching card that sends people to the gold-shop calculator, with a real example from today's price
 const ICON_RECEIPT = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></svg>`;
 function shopCta(link) {
-  const goldValue = cur.gold[21] * 10;
-  const quote = Math.ceil((goldValue * 1.09) / 500) * 500; // a typical-looking shop quote, rounded like shops do
-  const extra = quote - goldValue;
   return `<a class="cta-shop" href="${link('gold-shop/')}">
   <span class="cta-ic">${ICON_RECEIPT}</span>
-  <span class="cta-txt">
-    <strong>الصايغ قالك سعر؟ اعرف بتدفع كام زيادة</strong>
-    <small>مثال: 10 جرام عيار 21 بـ <bdi>${fmt(quote, 0)}</bdi> جنيه، فيهم <b><bdi>${fmt(extra, 0)}</bdi> جنيه</b> فوق سعر الذهب</small>
-  </span>
+  <span class="cta-txt"><strong>الصايغ قالك سعر؟ اعرف بتدفع كام زيادة</strong></span>
   <span class="cta-go">احسبها<span aria-hidden="true"> ←</span></span>
 </a>`;
 }
@@ -485,30 +479,35 @@ pages.push({
   <h1>حاسبة سعر الذهب بالمصنعية</h1>
   <p class="date">اعرف إنت بتدفع كام فوق سعر الذهب عند الصايغ</p>
 </section>
-<section class="card shop-calc" aria-labelledby="gs-h">
-  <h2 id="gs-h">بيانات القطعة</h2>
-  <div class="conv-row">
-    <label class="field"><span>الوزن بالجرام</span><input id="gs-weight" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="10"></label>
-    <label class="field"><span>العيار</span><select id="gs-karat">${KARATS.map(({ k, label }) => `<option value="${k}"${k === 21 ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+<section class="card shop-calc" aria-label="حاسبة سعر الذهب بالمصنعية">
+  <div class="field gs-k"><span id="gs-k-l">العيار</span>
+    <div class="chips" role="radiogroup" aria-labelledby="gs-k-l">${KARATS.map(({ k }) => `<label><input type="radio" name="gs-karat" value="${k}"${k === 21 ? ' checked' : ''}><span>${k}</span></label>`).join('')}</div>
   </div>
-  <fieldset class="seg">
-    <legend>الصايغ قالك إيه؟</legend>
-    <label><input type="radio" name="gs-mode" value="total" checked><span>السعر الإجمالي للقطعة</span></label>
-    <label><input type="radio" name="gs-mode" value="fee"><span>المصنعية للجرام</span></label>
-  </fieldset>
-  <label class="field"><span id="gs-value-label">السعر الإجمالي (جنيه)</span><input id="gs-value" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="اكتب الرقم اللي قاله الصايغ"></label>
-  <div class="shop-out" aria-live="polite">
-    <div class="shop-row"><span>قيمة الذهب الخام النهارده</span><strong><bdi id="gs-gold">${fmt(cur.gold[21] * 10, 0)}</bdi> جنيه</strong></div>
-    <p class="shop-prompt" id="gs-prompt">اكتب السعر اللي قاله الصايغ عشان تشوف إنت بتدفع كام زيادة.</p>
-    <div id="gs-details" hidden>
-      <div class="shop-row"><span>إجمالي اللي هتدفعه</span><strong><bdi id="gs-total"></bdi> جنيه</strong></div>
-      <div class="shop-bar" aria-hidden="true"><span class="b-gold" id="gs-bar-gold"></span><span class="b-extra" id="gs-bar-extra"></span></div>
-      <div class="shop-row big"><span>بتدفع زيادة عن سعر الذهب</span><strong><bdi id="gs-extra"></bdi> جنيه</strong></div>
-      <p class="shop-sub">يعني <bdi id="gs-extra-g"></bdi> جنيه للجرام، أو <bdi id="gs-extra-pct"></bdi> فوق قيمة الذهب.</p>
-      <p class="shop-sub" id="gs-resale"></p>
-    </div>
+  <div class="gs-row">
+    <label class="field"><span>الوزن (جرام)</span><input id="gs-weight" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="10"></label>
+    <label class="field"><span id="gs-q-l">الصايغ قالك كام؟</span><input id="gs-value" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="مثلًا 62,000" aria-describedby="gs-hint"></label>
   </div>
-  <p class="note">سعر الجرام هنا محسوب من السعر العالمي للذهب. سعر السوق المحلي ممكن يختلف شوية، فالزيادة بتشمل المصنعية والدمغة وهامش التاجر وأي فرق في السوق.</p>
+  <div class="pills" role="radiogroup" aria-label="الرقم اللي قاله الصايغ">
+    <label><input type="radio" name="gs-mode" value="total" checked><span>للقطعة كلها</span></label>
+    <label><input type="radio" name="gs-mode" value="gram"><span>سعر الجرام</span></label>
+    <label><input type="radio" name="gs-mode" value="fee"><span>المصنعية بس</span></label>
+  </div>
+  <small class="gs-hint" id="gs-hint">السعر الإجمالي اللي قاله الصايغ للقطعة كلها</small>
+  <div class="shop-ref">جرام عيار <bdi id="gs-k-now">21</bdi> النهارده <strong><bdi id="gs-gram">${fmt(cur.gold[21], 0)}</bdi> جنيه</strong> · قيمة القطعة كذهب <strong><bdi id="gs-gold">${fmt(cur.gold[21] * 10, 0)}</bdi> جنيه</strong></div>
+  <div class="shop-result" id="gs-details" hidden aria-live="polite">
+    <div class="sr-head"><span>بتدفع زيادة عن سعر الذهب</span><strong><bdi id="gs-extra"></bdi> جنيه</strong><span class="sr-pct"><bdi id="gs-extra-pct"></bdi></span></div>
+    <div class="shop-bar" aria-hidden="true"><span class="b-gold" id="gs-bar-gold"></span><span class="b-extra" id="gs-bar-extra"></span></div>
+    <div class="sr-legend" aria-hidden="true"><span class="lg-gold">ذهب</span><span class="lg-extra">مصنعية وزيادة</span></div>
+    <dl class="sr-list">
+      <div><dt>قيمة الذهب الخام</dt><dd><bdi id="gs-gold2"></bdi> جنيه</dd></div>
+      <div><dt>المصنعية والزيادة</dt><dd><bdi id="gs-extra2"></bdi> جنيه</dd></div>
+      <div class="sr-total"><dt>الإجمالي</dt><dd><bdi id="gs-total"></bdi> جنيه</dd></div>
+    </dl>
+    <p class="sr-gram" id="gs-per-gram"></p>
+    <p class="sr-note" id="gs-resale"></p>
+  </div>
+  <p class="shop-prompt" id="gs-prompt">اكتب الرقم اللي قاله الصايغ، وهنقولك بتدفع كام فوق سعر الذهب.</p>
+  <p class="note">سعر الجرام هنا محسوب من السعر العالمي للذهب، وسعر السوق المحلي ممكن يختلف شوية. الزيادة بتشمل المصنعية والدمغة وهامش التاجر.</p>
 </section>
 <section class="card prose" aria-labelledby="gs-tips">
   <h2 id="gs-tips">نصايح قبل ما تشتري</h2>

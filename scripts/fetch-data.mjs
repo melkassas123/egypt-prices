@@ -140,6 +140,9 @@ const BANKS = [
   { id: 'cbe', name: 'البنك المركزي المصري', ref: true, urls: ['https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates', 'https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates'] },
   { id: 'banquemisr', name: 'بنك مصر', urls: ['https://www.banquemisr.com/en/Home/CAPITAL-MARKETS/Exchange-Rates-and-Currencies'] },
   { id: 'adib', name: 'مصرف أبوظبي الإسلامي', urls: ['https://www.adib.eg/Foreign-Currencies'] },
+  { id: 'ca', name: 'كريدي أجريكول', urls: ['https://www.ca-egypt.com/en/'] },
+  { id: 'albaraka', name: 'بنك البركة', urls: ['https://www.albaraka.com.eg/personal/exchange-rates/'] },
+  { id: 'nbk', name: 'بنك الكويت الوطني - مصر', urls: ['https://www.nbk.com/egypt/personal/currency-rates.html'] },
 ];
 async function getText(url, timeoutMs = 20000) {
   const ctrl = new AbortController();

@@ -184,41 +184,50 @@
   }
 
   // ---------------- gold-shop calculator (what you pay above the gold value)
-  var gsW = $('gs-weight'), gsK = $('gs-karat'), gsV = $('gs-value');
-  function gsMode() { var r = document.querySelector('input[name="gs-mode"]:checked'); return r ? r.value : 'total'; }
+  var gsW = $('gs-weight'), gsV = $('gs-value');
+  var GS_MODES = {
+    total: { hint: 'السعر الإجمالي اللي قاله الصايغ للقطعة كلها', ph: 'مثلًا 62,000' },
+    gram: { hint: 'سعر الجرام بالمصنعية اللي قاله الصايغ', ph: 'مثلًا 6,200' },
+    fee: { hint: 'المصنعية للجرام بس، من غير سعر الذهب', ph: 'مثلًا 300' }
+  };
+  function radioVal(name, def) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : def; }
   function calcShop() {
-    if (!D || !gsW || !gsK || !gsV) return;
-    var w = parseNum(gsW.value), k = +gsK.value, v = parseNum(gsV.value), mode = gsMode();
+    if (!D || !gsW || !gsV) return;
+    var w = parseNum(gsW.value), k = +radioVal('gs-karat', 21), mode = radioVal('gs-mode', 'total'), v = parseNum(gsV.value);
     var gram = D.gold[24] * k / 24;
-    var goldEl = $('gs-gold'), details = $('gs-details'), prompt = $('gs-prompt');
-    if (isNaN(w) || w <= 0) { goldEl.textContent = '—'; details.hidden = true; prompt.hidden = false; prompt.textContent = 'اكتب وزن صحيح بالجرام.'; return; }
+    $('gs-k-now').textContent = k;
+    $('gs-gram').textContent = fmt(gram, 0);
+    var details = $('gs-details'), prompt = $('gs-prompt');
+    if (isNaN(w) || w <= 0) { $('gs-gold').textContent = '—'; details.hidden = true; prompt.hidden = false; prompt.textContent = 'اكتب وزن القطعة بالجرام.'; return; }
     var gold = w * gram;
-    goldEl.textContent = fmt(gold, 0);
-    if (gsV.value.trim() === '' || isNaN(v)) { details.hidden = true; prompt.hidden = false; prompt.textContent = 'اكتب السعر اللي قاله الصايغ عشان تشوف إنت بتدفع كام زيادة.'; return; }
-    var total = mode === 'total' ? v : w * (gram + v);
+    $('gs-gold').textContent = fmt(gold, 0);
+    if (gsV.value.trim() === '' || isNaN(v) || v <= 0) { details.hidden = true; prompt.hidden = false; prompt.textContent = 'اكتب الرقم اللي قاله الصايغ، وهنقولك بتدفع كام فوق سعر الذهب.'; return; }
+    var total = mode === 'total' ? v : mode === 'gram' ? v * w : w * (gram + v);
     var extra = total - gold;
     prompt.hidden = true; details.hidden = false;
+    var ex = Math.max(extra, 0);
+    $('gs-extra').textContent = fmt(ex, 0);
+    $('gs-extra-pct').textContent = '+' + fmt(ex / gold * 100, 1) + '%';
+    $('gs-gold2').textContent = fmt(gold, 0);
+    $('gs-extra2').textContent = fmt(ex, 0);
     $('gs-total').textContent = fmt(total, 0);
-    $('gs-extra').textContent = fmt(Math.max(extra, 0), 0);
-    $('gs-extra-g').textContent = fmt(Math.max(extra, 0) / w, 0);
-    $('gs-extra-pct').textContent = fmt(Math.max(extra, 0) / gold * 100, 1) + '%';
     var gp = Math.min(100, gold / Math.max(total, gold) * 100);
     $('gs-bar-gold').style.width = gp + '%';
     $('gs-bar-extra').style.width = (100 - gp) + '%';
-    var resale = $('gs-resale');
-    if (extra < 0) {
-      resale.textContent = 'السعر ده أقل من قيمة الذهب الخام النهارده، اتأكد من الوزن والعيار والرقم.';
-    } else {
-      resale.innerHTML = 'لو بعت القطعة النهارده، هتاخد تقريبًا قيمة الذهب الخام (<bdi>' + fmt(gold, 0) + '</bdi> جنيه)، يعني الـ<bdi>' + fmt(extra, 0) + '</bdi> جنيه الزيادة مش هترجع.';
-    }
+    $('gs-per-gram').innerHTML = 'للجرام: <bdi>' + fmt(gram, 0) + '</bdi> ذهب + <bdi>' + fmt(ex / w, 0) + '</bdi> زيادة = <strong><bdi>' + fmt(total / w, 0) + '</bdi> جنيه</strong>';
+    $('gs-resale').textContent = extra < 0
+      ? 'الرقم ده أقل من قيمة الذهب الخام النهارده، اتأكد من الوزن والعيار ونوع السعر.'
+      : 'لو بعت القطعة النهارده هتاخد تقريبًا قيمة الذهب الخام بس، والزيادة مش بترجع.';
   }
-  if (gsW && gsK && gsV) {
+  if (gsW && gsV) {
     gsW.addEventListener('input', calcShop);
-    gsK.addEventListener('change', calcShop);
     gsV.addEventListener('input', calcShop);
-    var modes = document.querySelectorAll('input[name="gs-mode"]');
-    for (var mi = 0; mi < modes.length; mi++) modes[mi].addEventListener('change', function () {
-      $('gs-value-label').textContent = gsMode() === 'total' ? 'السعر الإجمالي (جنيه)' : 'المصنعية للجرام (جنيه)';
+    var gsk = document.querySelectorAll('input[name="gs-karat"]');
+    for (var ki = 0; ki < gsk.length; ki++) gsk[ki].addEventListener('change', calcShop);
+    var gsm = document.querySelectorAll('input[name="gs-mode"]');
+    for (var mi = 0; mi < gsm.length; mi++) gsm[mi].addEventListener('change', function () {
+      var m = GS_MODES[radioVal('gs-mode', 'total')];
+      $('gs-hint').textContent = m.hint; gsV.placeholder = m.ph;
       gsV.value = ''; calcShop(); gsV.focus();
     });
     calcShop();

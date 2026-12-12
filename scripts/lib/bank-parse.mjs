@@ -39,6 +39,7 @@ export function parseBoard(html, mid) {
     const nums = cells.slice(at + 1).map((c) => parseFloat(c.replace(/,/g, ''))).filter((n) => Number.isFinite(n) && n > 0);
     if (nums.length < 2) continue;
     const buy = Math.min(nums[0], nums[1]), sell = Math.max(nums[0], nums[1]);
+    if (sell === buy) continue; // two equal numbers usually means two 'buy' columns — don't guess
     const near = (v) => Math.abs(v / mid[code] - 1) < 0.06;
     if (near(buy) && near(sell)) rates[code] = { buy, sell };
   }
