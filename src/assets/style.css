@@ -140,6 +140,25 @@ caption { text-align: right; font-weight: 700; font-size: .9rem; padding-bottom:
 .conv-result { font-size: 1.1rem; margin: 14px 0 0; padding: 12px; background: var(--brand-soft); border-radius: 10px; }
 .conv-result strong { font-size: 1.35rem; }
 
+/* gold-shop calculator */
+.seg { border: 0; padding: 0; margin: 14px 0 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.seg legend { font-size: .88rem; color: var(--muted); margin-bottom: 6px; padding: 0; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: block; text-align: center; padding: 10px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: .92rem; min-height: 44px; }
+.seg input:checked + span { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 700; }
+.seg input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+.shop-calc > .field { margin-top: 10px; }
+.shop-out { margin-top: 14px; background: var(--gold-soft); border: 1px solid var(--gold-line); border-radius: 12px; padding: 12px 14px; }
+.shop-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; }
+.shop-row strong { font-size: 1.15rem; white-space: nowrap; }
+.shop-row.big strong { font-size: 1.5rem; color: var(--up); }
+.shop-prompt { margin: 6px 0 0; color: var(--muted); font-size: .92rem; }
+.shop-sub { margin: 4px 0 0; font-size: .92rem; color: var(--muted); }
+.shop-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; margin: 8px 0; background: var(--line); }
+.shop-bar .b-gold { background: var(--gold); }
+.shop-bar .b-extra { background: var(--up); }
+
 /* tables */
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 10px 6px; border-bottom: 1px solid var(--line); text-align: right; }

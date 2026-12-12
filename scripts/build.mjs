@@ -172,7 +172,7 @@ ${adSlot('bottom')}
 </div>
 <footer class="site-footer">
   <div class="wrap">
-    <nav class="footer-nav"><a href="${link('')}">الرئيسية</a><a href="${link('gold/')}">أسعار الذهب</a><a href="${link('fuel/')}">أسعار البنزين</a><a href="${link('economy/')}">التضخم والفائدة</a><a href="${link('about/')}">عن الموقع</a><a href="${link('privacy/')}">سياسة الخصوصية</a><a href="${link('contact/')}">تواصل معنا</a></nav>
+    <nav class="footer-nav"><a href="${link('')}">الرئيسية</a><a href="${link('gold/')}">أسعار الذهب</a><a href="${link('gold-shop/')}">الذهب بالمصنعية</a><a href="${link('fuel/')}">أسعار البنزين</a><a href="${link('economy/')}">التضخم والفائدة</a><a href="${link('about/')}">عن الموقع</a><a href="${link('privacy/')}">سياسة الخصوصية</a><a href="${link('contact/')}">تواصل معنا</a></nav>
 ${latest.fx.source === 'exchangerate-api' ? `    <p class="sources"><a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a></p>\n` : ''}    <p>الأسعار المعروضة استرشادية للمعلومة فقط، وليست نصيحة مالية أو استثمارية.</p>
     <p>© ${now.getFullYear()} ${esc(config.siteName)}</p>
   </div>
@@ -362,7 +362,7 @@ ${converter('USD', 'EGP', 1)}
 <section class="card" aria-labelledby="gold-h">
   <h2 id="gold-h">أسعار الذهب اليوم</h2>
   ${goldGrid(link)}
-  <p class="note">بدون المصنعية. <a href="${link('gold/')}">كل أسعار الذهب وحاسبة الذهب ←</a></p>
+  <p class="note">بدون المصنعية. <a href="${link('gold/')}">كل أسعار الذهب ←</a> · <a href="${link('gold-shop/')}">حاسبة الذهب بالمصنعية ←</a></p>
 </section>
 <section class="card" aria-labelledby="fuel-h">
   <h2 id="fuel-h">أسعار البنزين والسولار</h2>
@@ -410,7 +410,7 @@ pages.push({
     <label class="field"><span>العيار</span><select id="gold-karat">${KARATS.map(({ k, label }) => `<option value="${k}"${k === 21 ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
   </div>
   <p class="conv-result" id="gold-result" aria-live="polite">قيمة 10 جرام عيار 21 = <strong><bdi>${fmt(cur.gold[21] * 10, 0)}</bdi> جنيه</strong></p>
-  <p class="note">القيمة بدون المصنعية.</p>
+  <p class="note">القيمة بدون المصنعية. <a href="${link('gold-shop/')}">عندك سعر من الصايغ؟ احسب بتدفع كام زيادة ←</a></p>
 </section>
 ${shareBlock('gold/', `أسعار الذهب النهارده في مصر 🪙
 عيار 24: *{g:24:0:1} جنيه*
@@ -420,6 +420,53 @@ ${shareBlock('gold/', `أسعار الذهب النهارده في مصر 🪙
 🕐 {date} (بدون مصنعية)
 التفاصيل وحاسبة الذهب 👇`)}
 ${faq(FAQ_GOLD)}`,
+});
+
+pages.push({
+  pathKey: 'gold-shop/',
+  live: true,
+  title: `حاسبة سعر الذهب بالمصنعية: إنت بتدفع كام فوق سعر الذهب؟ | ${config.siteName}`,
+  description: `احسب سعر الذهب بالمصنعية: اكتب الوزن والعيار والسعر اللي قاله الصايغ، واعرف قيمة الذهب الخام (جرام عيار 21 بـ ${fmt(cur.gold[21], 0)} جنيه) وإنت بتدفع كام زيادة.`,
+  body: (link) => `
+<section class="hero">
+  <h1>حاسبة سعر الذهب بالمصنعية</h1>
+  <p class="date">اعرف إنت بتدفع كام فوق سعر الذهب عند الصايغ</p>
+</section>
+<section class="card shop-calc" aria-labelledby="gs-h">
+  <h2 id="gs-h">بيانات القطعة</h2>
+  <div class="conv-row">
+    <label class="field"><span>الوزن بالجرام</span><input id="gs-weight" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="10"></label>
+    <label class="field"><span>العيار</span><select id="gs-karat">${KARATS.map(({ k, label }) => `<option value="${k}"${k === 21 ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+  </div>
+  <fieldset class="seg">
+    <legend>الصايغ قالك إيه؟</legend>
+    <label><input type="radio" name="gs-mode" value="total" checked><span>السعر الإجمالي للقطعة</span></label>
+    <label><input type="radio" name="gs-mode" value="fee"><span>المصنعية للجرام</span></label>
+  </fieldset>
+  <label class="field"><span id="gs-value-label">السعر الإجمالي (جنيه)</span><input id="gs-value" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="اكتب الرقم اللي قاله الصايغ"></label>
+  <div class="shop-out" aria-live="polite">
+    <div class="shop-row"><span>قيمة الذهب الخام النهارده</span><strong><bdi id="gs-gold">${fmt(cur.gold[21] * 10, 0)}</bdi> جنيه</strong></div>
+    <p class="shop-prompt" id="gs-prompt">اكتب السعر اللي قاله الصايغ عشان تشوف إنت بتدفع كام زيادة.</p>
+    <div id="gs-details" hidden>
+      <div class="shop-row"><span>إجمالي اللي هتدفعه</span><strong><bdi id="gs-total"></bdi> جنيه</strong></div>
+      <div class="shop-bar" aria-hidden="true"><span class="b-gold" id="gs-bar-gold"></span><span class="b-extra" id="gs-bar-extra"></span></div>
+      <div class="shop-row big"><span>بتدفع زيادة عن سعر الذهب</span><strong><bdi id="gs-extra"></bdi> جنيه</strong></div>
+      <p class="shop-sub">يعني <bdi id="gs-extra-g"></bdi> جنيه للجرام، أو <bdi id="gs-extra-pct"></bdi> فوق قيمة الذهب.</p>
+      <p class="shop-sub" id="gs-resale"></p>
+    </div>
+  </div>
+  <p class="note">سعر الجرام هنا محسوب من السعر العالمي للذهب. سعر السوق المحلي ممكن يختلف شوية، فالزيادة بتشمل المصنعية والدمغة وهامش التاجر وأي فرق في السوق.</p>
+</section>
+<section class="card prose" aria-labelledby="gs-tips">
+  <h2 id="gs-tips">نصايح قبل ما تشتري</h2>
+  <p>المصنعية بتختلف حسب نوع الشغل: المشغولات اللي فيها شغل كتير مصنعيتها أعلى، والجنيه الذهب والسبائك مصنعيتها أقل.</p>
+  <p>لما تبيع، الصايغ بيشتري بسعر الذهب الخام تقريبًا، فالمصنعية اللي دفعتها مش بترجع. لو هدفك الادخار، قارن الزيادة دي بين أكتر من محل.</p>
+  <p><a href="${link('gold/')}">أسعار الذهب النهارده بكل العيارات ←</a></p>
+</section>
+${shareBlock('gold-shop/', `حاسبة سعر الذهب بالمصنعية 🪙
+اعرف إنت بتدفع كام فوق سعر الذهب عند الصايغ
+جرام عيار 21 النهارده: *{g:21:0:1} جنيه*
+احسبها من هنا 👇`)}`,
 });
 
 pages.push({
