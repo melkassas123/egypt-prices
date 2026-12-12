@@ -20,6 +20,28 @@
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
+  // ---------------- top menu: show a fade + arrow when items are hidden, and keep the current tab visible
+  var navEl = document.querySelector('.nav'), navWrap = document.querySelector('.nav-wrap');
+  function navFade() {
+    if (!navEl || !navWrap) return;
+    var hidden = navEl.scrollWidth - navEl.clientWidth;
+    var scrolled = Math.abs(navEl.scrollLeft); // right-to-left pages scroll with negative values in most browsers
+    navWrap.classList.toggle('more-end', hidden > 2 && scrolled < hidden - 2);
+    navWrap.classList.toggle('more-start', hidden > 2 && scrolled > 2);
+  }
+  if (navEl) {
+    var cur = navEl.querySelector('[aria-current="page"]');
+    if (cur && navEl.scrollWidth > navEl.clientWidth) {
+      var nb = navEl.getBoundingClientRect(), cb = cur.getBoundingClientRect();
+      if (cb.left < nb.left || cb.right > nb.right) navEl.scrollLeft += (cb.left + cb.width / 2) - (nb.left + nb.width / 2);
+    }
+    navEl.addEventListener('scroll', navFade, { passive: true });
+    window.addEventListener('resize', navFade);
+    window.addEventListener('load', navFade);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(navFade);
+    navFade();
+  }
+
   // ---------------- number inputs: the first tap puts the cursor after the number,
   // so typing 0 next to the default "1" gives "10" (not "01"), wherever in the box the tap lands.
   function caretToEnd(el) {

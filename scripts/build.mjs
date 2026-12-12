@@ -160,7 +160,7 @@ ${config.googleAnalyticsId ? `<script async src="https://www.googletagmanager.co
 <header class="site-header">
   <div class="wrap header-row">
     <a class="brand" href="${link('')}"><img src="${p}assets/icons/icon.svg" alt="" width="32" height="32"><span>${esc(config.siteName)}</span></a>
-    <nav class="nav">${nav}</nav>
+    <div class="nav-wrap"><nav class="nav" aria-label="الأقسام">${nav}</nav></div>
   </div>
 </header>
 <div class="wrap">
