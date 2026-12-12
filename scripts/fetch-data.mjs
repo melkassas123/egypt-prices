@@ -133,7 +133,12 @@ function cairoDate(d = new Date()) {
 
 // ---------- main ----------
 const prev = await readJSON(LATEST, null);
-const fx = await firstWorking('exchange rates', [fxExchangeRateApi, fxFawaz]);
+// Gold is checked every run (~15 min). Exchange-rate providers only update daily and ask for
+// at most ~hourly requests, so currencies are re-checked once an hour.
+const FX_EVERY_MS = 55 * 60 * 1000;
+const fxDue = !prev?.fx?.checkedAt || prev.fx.stale || Date.now() - new Date(prev.fx.checkedAt).getTime() >= FX_EVERY_MS;
+const fx = fxDue ? await firstWorking('exchange rates', [fxExchangeRateApi, fxFawaz]) : null;
+if (!fxDue) console.log('· exchange rates: checked less than an hour ago, keeping them');
 const gold = await firstWorking('gold', [goldGoldApi, goldFawaz]);
 
 if (!fx && !prev?.fx) throw new Error('No exchange-rate data available and no previous data to fall back on.');
@@ -142,7 +147,7 @@ if (!gold && !prev?.gold) throw new Error('No gold data available and no previou
 const now = new Date();
 const latest = {
   fetchedAt: now.toISOString(),
-  fx: fx ?? { ...prev.fx, stale: true },
+  fx: fx ? { ...fx, checkedAt: now.toISOString() } : fxDue ? { ...prev.fx, stale: true } : prev.fx,
   gold: gold ?? { ...prev.gold, stale: true },
 };
 if (fx) delete latest.fx.stale;

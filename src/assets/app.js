@@ -2,6 +2,7 @@
   'use strict';
   var D = window.__DATA__;
   var $ = function (id) { return document.getElementById(id); };
+  var $$ = function (sel) { return document.querySelectorAll(sel); };
 
   // Accept Arabic-Indic digits and separators typed on Arabic keyboards.
   function parseNum(s) {
@@ -19,23 +20,83 @@
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
-  // ---------------- currency converter
-  var amount = $('conv-amount'), from = $('conv-from'), to = $('conv-to'), out = $('conv-result');
+  // ---------------- values bound to the page (refreshed live)
+  function valueOf(snap, kind, key, mult) {
+    if (!snap) return null;
+    if (kind === 'r') return snap.rates[key] * mult;
+    if (kind === 'ri') return mult / snap.rates[key];
+    return snap.gold[key] * mult;
+  }
+  function chipHTML(spec) {
+    var p = spec.split(':'), kind = p[0], key = p[1], d = +p[2], mult = +p[3], mode = p[4];
+    var c = valueOf(D, kind, key, mult), pv = valueOf(D.prev, kind, key, mult);
+    if (pv == null || !isFinite(pv) || pv === 0) return { cls: 'chg flat', html: mode === 'mini' ? '—' : '&nbsp;' };
+    var diff = c - pv, pct = diff / pv * 100;
+    var label = mode === 'full' ? ' ' + D.prevLabel : '';
+    if (Math.abs(pct) < 0.005) return { cls: 'chg flat', html: mode === 'mini' ? '0.00%' : 'ثابت' + label };
+    var up = diff > 0, verb = up ? 'ارتفع' : 'انخفض';
+    var arrow = '<span aria-hidden="true">' + (up ? '▲' : '▼') + '</span>';
+    var html = mode === 'mini'
+      ? arrow + ' <span class="sr-only">' + verb + '</span><bdi>' + fmt(Math.abs(pct), 2) + '%</bdi>'
+      : arrow + ' ' + (mode === 'full' ? verb : '<span class="sr-only">' + verb + '</span>') + ' <bdi>' + fmt(Math.abs(diff), d) + '</bdi> <bdi>(' + fmt(Math.abs(pct), 2) + '%)</bdi>' + label;
+    return { cls: 'chg ' + (up ? 'up' : 'down'), html: html };
+  }
+  function paint() {
+    var els = $$('[data-b]');
+    for (var i = 0; i < els.length; i++) {
+      var p = els[i].getAttribute('data-b').split(':');
+      var v = valueOf(D, p[0], p[1], +p[3]);
+      if (v != null && isFinite(v)) els[i].textContent = fmt(v, +p[2]);
+    }
+    var chips = $$('[data-c]');
+    for (var j = 0; j < chips.length; j++) {
+      var r = chipHTML(chips[j].getAttribute('data-c'));
+      chips[j].className = r.cls;
+      chips[j].innerHTML = r.html;
+    }
+    var ts = $$('[data-ts]');
+    for (var k = 0; k < ts.length; k++) {
+      try {
+        ts[k].textContent = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+          timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit'
+        }).format(new Date(D.fetchedAt));
+      } catch (e) {}
+      ts[k].setAttribute('datetime', D.fetchedAt);
+    }
+    var agoEls = $$('[data-ago]');
+    for (var a = 0; a < agoEls.length; a++) agoEls[a].setAttribute('data-ago', D.fetchedAt);
+    ago();
+    convert();
+    calcGold();
+  }
+
+  // ---------------- currency converter (+ gold equivalent hint)
+  var amount = $('conv-amount'), from = $('conv-from'), to = $('conv-to'), out = $('conv-result'), hint = $('conv-gold');
+  var onHome = !document.querySelector('.grid.one'); // currency pages keep their own preset
+  function convert() {
+    if (!D || !amount || !from || !to || !out) return;
+    var a = parseNum(amount.value);
+    if (isNaN(a)) { out.textContent = 'اكتب مبلغ صحيح'; if (hint) hint.textContent = ''; return; }
+    var r = (a * D.rates[from.value]) / D.rates[to.value];
+    out.innerHTML = '<bdi>' + fmt(a, a % 1 ? 2 : 0) + '</bdi> ' + D.names[from.value] +
+      ' = <strong><bdi>' + fmt(r, r > 0 && r < 0.01 ? 4 : 2) + '</bdi> ' + D.names[to.value] + '</strong>';
+    if (hint && D.gold && D.gold[21]) {
+      var g = (a * D.rates[from.value]) / D.gold[21];
+      if (g >= 1) {
+        hint.innerHTML = 'يعادل تقريبًا <strong><bdi>' + fmt(g, g < 10 ? 2 : 1) + '</bdi> جرام ذهب عيار 21</strong>';
+      } else {
+        var gp = D.gold[21] / D.rates[from.value];
+        hint.innerHTML = 'جرام الذهب عيار 21 = <strong><bdi>' + fmt(gp, gp >= 1000 ? 0 : 2) + '</bdi> ' + D.names[from.value] + '</strong>';
+      }
+    }
+    if (onHome) { store('conv-from', from.value); store('conv-to', to.value); }
+  }
   if (D && amount && from && to && out) {
-    var onHome = !document.querySelector('.grid.one'); // currency pages keep their own preset
     if (onHome) {
       var sf = load('conv-from'), st = load('conv-to');
       if (sf && D.rates[sf]) from.value = sf;
       if (st && D.rates[st]) to.value = st;
     }
-    var convert = function () {
-      var a = parseNum(amount.value);
-      if (isNaN(a)) { out.textContent = 'اكتب مبلغ صحيح'; return; }
-      var r = (a * D.rates[from.value]) / D.rates[to.value];
-      out.innerHTML = '<bdi>' + fmt(a, a % 1 ? 2 : 0) + '</bdi> ' + D.names[from.value] +
-        ' = <strong><bdi>' + fmt(r, r > 0 && r < 0.01 ? 4 : 2) + '</bdi> ' + D.names[to.value] + '</strong>';
-      if (onHome) { store('conv-from', from.value); store('conv-to', to.value); }
-    };
     amount.addEventListener('input', convert);
     from.addEventListener('change', convert);
     to.addEventListener('change', convert);
@@ -47,22 +108,37 @@
 
   // ---------------- gold calculator
   var grams = $('gold-grams'), karat = $('gold-karat'), gout = $('gold-result');
-  if (D && grams && karat && gout) {
-    var calc = function () {
-      var g = parseNum(grams.value);
-      if (isNaN(g)) { gout.textContent = 'اكتب وزن صحيح'; return; }
-      var k = +karat.value;
-      var v = g * D.gold24 * k / 24;
-      gout.innerHTML = 'قيمة <bdi>' + fmt(g, g % 1 ? 2 : 0) + '</bdi> جرام عيار ' + k + ' = <strong><bdi>' + fmt(v, 0) + '</bdi> جنيه</strong>';
-    };
-    grams.addEventListener('input', calc);
-    karat.addEventListener('change', calc);
-    calc();
+  function calcGold() {
+    if (!D || !grams || !karat || !gout) return;
+    var g = parseNum(grams.value);
+    if (isNaN(g)) { gout.textContent = 'اكتب وزن صحيح'; return; }
+    var k = +karat.value;
+    var v = g * D.gold[24] * k / 24;
+    gout.innerHTML = 'قيمة <bdi>' + fmt(g, g % 1 ? 2 : 0) + '</bdi> جرام عيار ' + k + ' = <strong><bdi>' + fmt(v, 0) + '</bdi> جنيه</strong>';
+  }
+  if (grams && karat) {
+    grams.addEventListener('input', calcGold);
+    karat.addEventListener('change', calcGold);
+    calcGold();
+  }
+
+  // ---------------- fuel cost calculator
+  var liters = $('fuel-liters'), ftype = $('fuel-type'), fout = $('fuel-result');
+  function calcFuel() {
+    var l = parseNum(liters.value);
+    if (isNaN(l)) { fout.textContent = 'اكتب عدد لترات صحيح'; return; }
+    var name = ftype.options[ftype.selectedIndex].text;
+    fout.innerHTML = '<bdi>' + fmt(l, l % 1 ? 1 : 0) + '</bdi> لتر ' + name + ' = <strong><bdi>' + fmt(l * +ftype.value, 0) + '</bdi> جنيه</strong>';
+  }
+  if (liters && ftype && fout) {
+    liters.addEventListener('input', calcFuel);
+    ftype.addEventListener('change', calcFuel);
+    calcFuel();
   }
 
   // ---------------- "updated X minutes ago"
-  var agoEls = document.querySelectorAll('[data-ago]');
   function ago() {
+    var agoEls = $$('[data-ago]');
     for (var i = 0; i < agoEls.length; i++) {
       var mins = Math.round((Date.now() - new Date(agoEls[i].getAttribute('data-ago')).getTime()) / 60000);
       var txt;
@@ -73,10 +149,34 @@
       agoEls[i].textContent = txt;
     }
   }
-  if (agoEls.length) { ago(); setInterval(ago, 60000); }
+  if ($$('[data-ago]').length) { ago(); setInterval(ago, 60000); }
+
+  // ---------------- live refresh: fetch the latest numbers and update them in place.
+  // (No page reload: reloading pages to show new ads isn't allowed by Google AdSense.)
+  var POLL_MS = 5 * 60 * 1000, lastPoll = 0, polling = false;
+  function poll() {
+    if (!D || !D.dataUrl || polling || document.visibilityState === 'hidden' || !window.fetch) return;
+    polling = true; lastPoll = Date.now();
+    fetch(D.dataUrl + '?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (nd) {
+        if (nd && nd.fetchedAt && nd.rates && new Date(nd.fetchedAt) > new Date(D.fetchedAt)) {
+          D.fetchedAt = nd.fetchedAt; D.rates = nd.rates; D.gold = nd.gold; D.prev = nd.prev; D.prevLabel = nd.prevLabel;
+          paint();
+        }
+      })
+      .catch(function () {})
+      .then(function () { polling = false; });
+  }
+  if (D && D.dataUrl) {
+    setInterval(poll, POLL_MS);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && Date.now() - lastPoll > 60000) poll();
+    });
+  }
 
   // ---------------- share
-  var shareBtns = document.querySelectorAll('[data-share]');
+  var shareBtns = $$('[data-share]');
   for (var j = 0; j < shareBtns.length; j++) {
     shareBtns[j].addEventListener('click', function () {
       var text = this.getAttribute('data-share');

@@ -1,0 +1,81 @@
+{
+  "_howToUpdate": "Fuel prices and economic indicators are set by the government / Central Bank and change only on official announcements. Edit the numbers and dates below when a new decision is published, then commit — the site rebuilds automatically.",
+  "fuel": {
+    "effectiveDate": "2026-12-10",
+    "decidedBy": "لجنة التسعير التلقائي للمنتجات البترولية",
+    "reviewNote": "تُراجَع الأسعار كل 3 أشهر",
+    "newsSource": "https://www.banker.news/165512",
+    "items": [
+      {
+        "key": "b92",
+        "name": "بنزين 92",
+        "unit": "لتر",
+        "price": 24.5,
+        "highlight": true
+      },
+      {
+        "key": "b95",
+        "name": "بنزين 95",
+        "unit": "لتر",
+        "price": 26.5
+      },
+      {
+        "key": "b80",
+        "name": "بنزين 80",
+        "unit": "لتر",
+        "price": 22.75
+      },
+      {
+        "key": "diesel",
+        "name": "السولار",
+        "unit": "لتر",
+        "price": 22.5
+      },
+      {
+        "key": "cng",
+        "name": "غاز السيارات",
+        "unit": "م³",
+        "price": 15.5
+      },
+      {
+        "key": "lpg12",
+        "name": "بوتاجاز 12.5 كجم",
+        "unit": "أسطوانة",
+        "price": 300
+      },
+      {
+        "key": "lpg25",
+        "name": "بوتاجاز 25 كجم",
+        "unit": "أسطوانة",
+        "price": 600
+      }
+    ]
+  },
+  "inflation": {
+    "month": "2026-11",
+    "releasedOn": "2026-12-10",
+    "urbanAnnual": 14.3,
+    "urbanAnnualPrev": 12.7,
+    "urbanMonthly": 1.7,
+    "coreAnnual": 14.3,
+    "coreAnnualPrev": 13.1,
+    "nationalAnnual": 14.1,
+    "nationalAnnualPrev": 12.0,
+    "newsSources": [
+      "https://www.banker.news/165625",
+      "https://www.bankygate.com/203850"
+    ]
+  },
+  "cbe": {
+    "deposit": 20.0,
+    "lending": 21.0,
+    "mainOperation": 20.5,
+    "decisionDate": "2026-10-29",
+    "decisionText": "رفع 1%",
+    "nextMeeting": "2026-12-17",
+    "newsSources": [
+      "https://www.bankygate.com/201892",
+      "https://www.bnok24.com/?p=287448"
+    ]
+  }
+}

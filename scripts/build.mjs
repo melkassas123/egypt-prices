@@ -1,4 +1,4 @@
-// Builds the static site into dist/ from data/latest.json + data/history.json.
+// Builds the static site into dist/ from data/latest.json, data/history.json and data/manual.json.
 // Usage: node scripts/build.mjs [--preview]
 //   --preview  shows ad placeholders and uses explicit index.html links (for local viewing)
 import fs from 'node:fs/promises';
@@ -22,6 +22,7 @@ const readJSON = async (p, fb) => {
 const config = await readJSON('site.config.json');
 const latest = await readJSON('data/latest.json');
 const history = await readJSON('data/history.json', { days: {} });
+const manual = await readJSON('data/manual.json');
 
 const SITE_URL = config.siteUrl.replace(/\/+$/, '');
 const BASE_PATH = new URL(SITE_URL + '/').pathname; // "/" or "/repo/"
@@ -32,6 +33,7 @@ const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const nf = {};
 const fmt = (n, d = 2) => (nf[d] ??= new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })).format(n);
+const fmtP = (n) => fmt(n, Number.isInteger(n) ? 0 : 1); // smart format for prices like 24.5 / 300
 const cairoDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(d);
 const arDateTime = (d) =>
   new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
@@ -39,7 +41,9 @@ const arDateTime = (d) =>
   }).format(d);
 const arDate = (d) =>
   new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
-const arShortDate = (d) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long' }).format(d);
+const arShortDate = (d) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+const arMonth = (ym) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(ym + '-15T12:00:00Z'));
+const dayDate = (ymd) => new Date(ymd + 'T12:00:00Z');
 
 // ---------------------------------------------------------------- prices
 const egpPer = (code, usd) => (code === 'EGP' ? 1 : usd.EGP / usd[code]);
@@ -55,34 +59,38 @@ function snapshot(usd, xauUsd) {
   gold.ounceUsd = xauUsd;
   return { rates, gold };
 }
+const round = (obj, dp = 6) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, +v.toFixed(dp)]));
 
 const cur = snapshot(latest.fx.usd, latest.gold.xauUsd);
 const today = cairoDay(now);
 const prevKey = Object.keys(history.days).filter((d) => d < today).sort().pop();
 const prev = prevKey ? snapshot(history.days[prevKey].usd, history.days[prevKey].xauUsd) : null;
 const yesterdayKey = cairoDay(new Date(now.getTime() - 864e5));
-const prevLabel = prevKey === yesterdayKey ? 'عن أمس' : prevKey ? `عن ${arShortDate(new Date(prevKey + 'T12:00:00Z'))}` : '';
+const prevLabel = prevKey === yesterdayKey ? 'عن أمس' : prevKey ? `عن ${arShortDate(dayDate(prevKey))}` : '';
 
-const fxUpdated = new Date(latest.fx.updatedAt);
-const goldUpdated = new Date(latest.gold.updatedAt);
 const fetchedAt = new Date(latest.fetchedAt);
 const stale = !PREVIEW && (latest.fx.stale || latest.gold.stale || now - fetchedAt > 6 * 3600e3);
 
-function chip(curV, prevV, d = 2, { full = false } = {}) {
-  if (prevV == null || !Number.isFinite(prevV) || prevV === 0) return '';
-  const diff = curV - prevV;
-  const pct = (diff / prevV) * 100;
-  if (Math.abs(pct) < 0.005) return `<span class="chg flat">ثابت${full ? ' ' + prevLabel : ''}</span>`;
+// Values that the browser can refresh live: kind r = EGP per currency unit, ri = currency per EGP, g = gold
+const valueOf = (snap, kind, key, mult = 1) =>
+  kind === 'r' ? snap.rates[key] * mult : kind === 'ri' ? mult / snap.rates[key] : snap.gold[key] * mult;
+const B = (kind, key, d, mult = 1) => ` data-b="${kind}:${key}:${d}:${mult}"`;
+
+// Change chip vs the previous day. mode: full (with words) | compact (arrow + numbers) | mini (percent only)
+function chip(bind, d, mode = 'compact') {
+  const attr = bind ? ` data-c="${bind.kind}:${bind.key}:${d}:${bind.mult ?? 1}:${mode}"` : '';
+  if (!bind || !prev) return mode === 'mini' ? `<span class="chg flat"${attr}>—</span>` : `<span class="chg flat"${attr}>&nbsp;</span>`;
+  const c = valueOf(cur, bind.kind, bind.key, bind.mult ?? 1);
+  const p = valueOf(prev, bind.kind, bind.key, bind.mult ?? 1);
+  const diff = c - p;
+  const pct = (diff / p) * 100;
+  const label = mode === 'full' ? ' ' + prevLabel : '';
+  if (Math.abs(pct) < 0.005) return `<span class="chg flat"${attr}>${mode === 'mini' ? '0.00%' : 'ثابت' + label}</span>`;
   const up = diff > 0;
+  const arrow = `<span aria-hidden="true">${up ? '▲' : '▼'}</span>`;
   const verb = up ? 'ارتفع' : 'انخفض';
-  return `<span class="chg ${up ? 'up' : 'down'}"><span aria-hidden="true">${up ? '▲' : '▼'}</span> ${full ? verb : `<span class="sr-only">${verb}</span>`} <bdi>${fmt(Math.abs(diff), d)}</bdi> <bdi>(${fmt(Math.abs(pct), 2)}%)</bdi>${full ? ' ' + prevLabel : ''}</span>`;
-}
-function miniChip(curV, prevV) {
-  if (prevV == null || !Number.isFinite(prevV) || prevV === 0) return '<span class="muted">—</span>';
-  const pct = ((curV - prevV) / prevV) * 100;
-  if (Math.abs(pct) < 0.005) return '<span class="chg flat">0.00%</span>';
-  const up = pct > 0;
-  return `<span class="chg ${up ? 'up' : 'down'}"><span aria-hidden="true">${up ? '▲' : '▼'}</span> <bdi>${fmt(Math.abs(pct), 2)}%</bdi></span>`;
+  if (mode === 'mini') return `<span class="chg ${up ? 'up' : 'down'}"${attr}>${arrow} <span class="sr-only">${verb}</span><bdi>${fmt(Math.abs(pct), 2)}%</bdi></span>`;
+  return `<span class="chg ${up ? 'up' : 'down'}"${attr}>${arrow} ${mode === 'full' ? verb : `<span class="sr-only">${verb}</span>`} <bdi>${fmt(Math.abs(diff), d)}</bdi> <bdi>(${fmt(Math.abs(pct), 2)}%)</bdi>${label}</span>`;
 }
 
 // ---------------------------------------------------------------- assets (hashed for cache busting)
@@ -105,32 +113,27 @@ function adSlot(position) {
   return '';
 }
 
-function layout({ pathKey, title, description, body, data = null, depth = pathKey ? pathKey.split('/').filter(Boolean).length : 0 }) {
+const NAV = [
+  ['', 'الرئيسية'],
+  ['usd/', 'الدولار'],
+  ['gold/', 'الذهب'],
+  ['fuel/', 'البنزين'],
+  ['economy/', 'الاقتصاد'],
+];
+
+function layout({ pathKey, title, description, body, live = false, depth = pathKey ? pathKey.split('/').filter(Boolean).length : 0 }) {
   const p = depth ? '../'.repeat(depth) : './';
   const link = (to) => p + to + (PREVIEW ? 'index.html' : '');
   const canonical = `${SITE_URL}/${pathKey}`;
-  const nav = [
-    ['', 'الرئيسية'],
-    ['usd/', 'الدولار'],
-    ['gold/', 'الذهب'],
-  ]
-    .map(([to, label]) => `<a href="${link(to)}"${to === pathKey ? ' aria-current="page"' : ''}>${label}</a>`)
-    .join('');
-  const ld = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: config.siteName,
-    alternateName: config.siteNameLatin,
-    url: SITE_URL + '/',
-    inLanguage: 'ar-EG',
-  };
+  const nav = NAV.map(([to, label]) => `<a href="${link(to)}"${to === pathKey ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+  const ld = { '@context': 'https://schema.org', '@type': 'WebSite', name: config.siteName, alternateName: config.siteNameLatin, url: SITE_URL + '/', inLanguage: 'ar-EG' };
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-${PREVIEW ? `<meta name="claude:search" content="Preview of an Arabic website showing the US dollar, other currencies and gold prices in Egyptian pounds. Visitors read today's rates, convert between currencies, and calculate gold value by weight and karat. Mobile-first layout with teal header, price cards, rate tables and placeholder ad spaces at the top and bottom.">` : ''}
+${PREVIEW ? `<meta name="claude:search" content="Preview of an Arabic website showing the US dollar, other currencies, gold, fuel prices and inflation in Egypt. Visitors read today's rates, convert currencies, see the gold equivalent of an amount, and calculate fuel costs. Mobile-first layout with teal header, price cards, rate tables and placeholder ad spaces at the top and bottom.">` : ''}
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonical)}">
 <meta property="og:type" content="website">
@@ -169,37 +172,50 @@ ${adSlot('bottom')}
 </div>
 <footer class="site-footer">
   <div class="wrap">
-    <nav class="footer-nav"><a href="${link('')}">الرئيسية</a><a href="${link('gold/')}">أسعار الذهب</a><a href="${link('about/')}">عن الموقع</a><a href="${link('privacy/')}">سياسة الخصوصية</a><a href="${link('contact/')}">تواصل معنا</a></nav>
+    <nav class="footer-nav"><a href="${link('')}">الرئيسية</a><a href="${link('gold/')}">أسعار الذهب</a><a href="${link('fuel/')}">أسعار البنزين</a><a href="${link('economy/')}">التضخم والفائدة</a><a href="${link('about/')}">عن الموقع</a><a href="${link('privacy/')}">سياسة الخصوصية</a><a href="${link('contact/')}">تواصل معنا</a></nav>
     <p class="sources">أسعار العملات: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> · سعر الذهب العالمي: <a href="https://gold-api.com" rel="noopener">gold-api.com</a></p>
     <p>الأسعار المعروضة استرشادية للمعلومة فقط، وليست نصيحة مالية أو استثمارية.</p>
     <p>© ${now.getFullYear()} ${esc(config.siteName)}</p>
   </div>
 </footer>
-${data ? `<script>window.__DATA__=${JSON.stringify(data)}</script>` : ''}
+${live ? `<script>window.__DATA__=${JSON.stringify({ ...clientData, dataUrl: p + 'data.json' })}</script>` : ''}
 <script src="${p}assets/app.js?v=${ver}" defer></script>
 </body>
 </html>
 `;
 }
 
-// ---------------------------------------------------------------- shared sections
+// ---------------------------------------------------------------- shared data + sections
 const allCurrencies = [EGP, ...CURRENCIES];
 const clientData = {
-  rates: Object.fromEntries(Object.entries(cur.rates).map(([k, v]) => [k, +v.toFixed(6)])),
-  gold24: +cur.gold[24].toFixed(4),
-  names: Object.fromEntries(allCurrencies.map((c) => [c.code, c.short])),
   fetchedAt: latest.fetchedAt,
+  rates: round(cur.rates),
+  gold: round(cur.gold, 4),
+  prev: prev ? { rates: round(prev.rates), gold: round(prev.gold, 4) } : null,
+  prevLabel,
+  names: Object.fromEntries(allCurrencies.map((c) => [c.code, c.short])),
 };
 
 const updatedLine = () =>
   `<p class="updated">آخر تحديث: <time datetime="${latest.fetchedAt}" data-ts="${latest.fetchedAt}">${esc(arDateTime(fetchedAt))}</time> بتوقيت القاهرة <span class="ago" data-ago="${latest.fetchedAt}"></span>${prev ? ` · الأسهم توضح التغيّر ${prevLabel}` : ''}</p>`;
 
-function priceCard({ label, value, unit, d = 2, prevValue, href, accent = '', full = false }) {
+// bind = { kind, key, mult } makes the number refresh live in the browser
+function priceCard({ label, value, unit, d = 2, bind, href, accent = '', chipMode = 'compact', sub = '' }) {
+  const v = bind ? valueOf(cur, bind.kind, bind.key, bind.mult ?? 1) : value;
   const inner = `<span class="pc-label">${label}</span>
-<span class="pc-value"><bdi>${fmt(value, d)}</bdi> <small>${unit}</small></span>
-${chip(value, prevValue, d, { full }) || `<span class="chg flat">&nbsp;</span>`}`;
+<span class="pc-value"><bdi${bind ? B(bind.kind, bind.key, d, bind.mult ?? 1) : ''}>${fmt(v, d)}</bdi> <small>${unit}</small></span>
+${sub ? `<span class="pc-sub">${sub}</span>` : bind ? chip(bind, d, chipMode) : ''}`;
   return href ? `<a class="price-card ${accent}" href="${href}">${inner}</a>` : `<div class="price-card ${accent}">${inner}</div>`;
 }
+
+// Under the converter: the amount in grams of 21k gold, or (for small amounts) one gram's price in that currency
+const goldHint = (amount, fromCode) => {
+  const g = (amount * cur.rates[fromCode]) / cur.gold[21];
+  if (g >= 1) return `يعادل تقريبًا <strong><bdi>${fmt(g, g < 10 ? 2 : 1)}</bdi> جرام ذهب عيار 21</strong>`;
+  const gramPrice = cur.gold[21] / cur.rates[fromCode];
+  const name = allCurrencies.find((c) => c.code === fromCode).short;
+  return `جرام الذهب عيار 21 = <strong><bdi>${fmt(gramPrice, gramPrice >= 1000 ? 0 : 2)}</bdi> ${name}</strong>`;
+};
 
 function converter(fromCode = 'USD', toCode = 'EGP', amount = 1) {
   const opts = (sel) =>
@@ -215,23 +231,24 @@ function converter(fromCode = 'USD', toCode = 'EGP', amount = 1) {
   <button type="button" id="conv-swap" class="swap" aria-label="بدّل العملتين">⇄</button>
   <label class="field f-to"><span>إلى</span><select id="conv-to">${opts(toCode)}</select></label>
 </div>
+<div class="conv-out">
 <p class="conv-result" id="conv-result" aria-live="polite"><bdi>${fmt(amount, amount % 1 ? 2 : 0)}</bdi> ${fromC.short} = <strong><bdi>${fmt(result, result < 0.01 ? 4 : 2)}</bdi> ${toC.short}</strong></p>
+<p class="conv-hint" id="conv-gold">${goldHint(amount, fromCode)}</p>
+</div>
 </section>`;
 }
 
 function goldGrid(link, { full = false } = {}) {
   const karats = full ? KARATS : KARATS.filter((x) => [24, 21, 18].includes(x.k));
   const cards = karats
-    .map(({ k, label }) =>
-      priceCard({ label: `جرام ${label}`, value: cur.gold[k], unit: 'جنيه', d: 0, prevValue: prev?.gold[k], accent: k === 21 ? 'gold hl' : 'gold' }),
-    )
+    .map(({ k, label }) => priceCard({ label: `جرام ${label}`, unit: 'جنيه', d: 0, bind: { kind: 'g', key: k }, accent: k === 21 ? 'gold hl' : 'gold' }))
     .join('');
-  const pound = priceCard({ label: 'الجنيه الذهب', value: cur.gold.pound, unit: 'جنيه', d: 0, prevValue: prev?.gold.pound, accent: 'gold' });
+  const pound = priceCard({ label: 'الجنيه الذهب', unit: 'جنيه', d: 0, bind: { kind: 'g', key: 'pound' }, accent: 'gold' });
   const extra = full
-    ? priceCard({ label: 'أوقية الذهب بالجنيه', value: cur.gold.ounceEgp, unit: 'جنيه', d: 0, prevValue: prev?.gold.ounceEgp, accent: 'gold' }) +
-      priceCard({ label: 'أوقية الذهب بالدولار', value: cur.gold.ounceUsd, unit: 'دولار', d: 2, prevValue: prev?.gold.ounceUsd, accent: 'gold' })
+    ? priceCard({ label: 'أوقية الذهب بالجنيه', unit: 'جنيه', d: 0, bind: { kind: 'g', key: 'ounceEgp' }, accent: 'gold' }) +
+      priceCard({ label: 'أوقية الذهب بالدولار', unit: 'دولار', d: 2, bind: { kind: 'g', key: 'ounceUsd' }, accent: 'gold' })
     : '';
-  return `<div class="grid gold-grid">${cards}${pound}${extra}</div>`;
+  return `<div class="grid quad">${cards}${pound}${extra}</div>`;
 }
 
 function ratesTable(link, exclude = null) {
@@ -239,8 +256,8 @@ function ratesTable(link, exclude = null) {
     .map(
       (c) => `<tr>
 <td><a href="${link(c.slug + '/')}"><span class="flag" aria-hidden="true">${c.flag}</span> ${c.name}${c.unit > 1 ? ` <small>(لكل ${c.unit})</small>` : ''}</a></td>
-<td class="num"><bdi>${fmt(cur.rates[c.code] * c.unit)}</bdi></td>
-<td class="num">${miniChip(cur.rates[c.code], prev?.rates[c.code])}</td>
+<td class="num"><bdi${B('r', c.code, 2, c.unit)}>${fmt(cur.rates[c.code] * c.unit)}</bdi></td>
+<td class="num">${chip({ kind: 'r', key: c.code }, 2, 'mini')}</td>
 </tr>`,
     )
     .join('');
@@ -249,16 +266,38 @@ function ratesTable(link, exclude = null) {
 <tbody>${rows}</tbody></table>`;
 }
 
-const shareBlock = (text) =>
-  `<section class="share"><button type="button" class="btn-share" data-share="${esc(text)}">شارك الأسعار على واتساب</button></section>`;
+// ---- fuel
+const fuel = manual.fuel;
+const fuelEffective = arShortDate(dayDate(fuel.effectiveDate));
+const fuelByKey = Object.fromEntries(fuel.items.map((i) => [i.key, i]));
+const fuelCards = (keys) =>
+  `<div class="grid quad">${keys
+    .map((k) => fuelByKey[k])
+    .filter(Boolean)
+    .map((i) => priceCard({ label: i.name, value: i.price, unit: `جنيه / ${i.unit}`, d: Number.isInteger(i.price) ? 0 : 2, accent: i.highlight ? 'fuel hl' : 'fuel', sub: '&nbsp;' }))
+    .join('')}</div>`;
+const fuelNote = `الأسعار سارية من ${fuelEffective} بقرار ${fuel.decidedBy}، و${fuel.reviewNote}.`;
 
+// ---- economy
+const inf = manual.inflation;
+const cbe = manual.cbe;
+const infMonth = arMonth(inf.month);
+const prevMonth = arMonth(new Date(Date.UTC(+inf.month.slice(0, 4), +inf.month.slice(5, 7) - 2, 15)).toISOString().slice(0, 7)).split(' ')[0];
+const meetingPassed = cbe.nextMeeting < today;
+const nextMeetingText = meetingPassed
+  ? `في انتظار تحديث قرار اجتماع ${arShortDate(dayDate(cbe.nextMeeting))}`
+  : `الاجتماع القادم: ${arDate(dayDate(cbe.nextMeeting))}`;
+const pctCard = (label, v, sub, accent = 'econ') =>
+  `<div class="price-card ${accent}"><span class="pc-label">${label}</span><span class="pc-value"><bdi>${fmt(v, 1)}%</bdi></span><span class="pc-sub">${sub}</span></div>`;
+const pctB = (v) => `<bdi>${fmt(v, 1)}%</bdi>`;
+const realRate = ((1 + cbe.deposit / 100) / (1 + inf.urbanAnnual / 100) - 1) * 100;
+
+const shareBlock = (text) => `<section class="share"><button type="button" class="btn-share" data-share="${esc(text)}">شارك على واتساب</button></section>`;
 const faq = (items) =>
-  `<section class="card faq" aria-labelledby="faq-h"><h2 id="faq-h">أسئلة شائعة</h2>${items
-    .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
-    .join('')}</section>`;
+  `<section class="card faq" aria-labelledby="faq-h"><h2 id="faq-h">أسئلة شائعة</h2>${items.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>`;
 
 const FAQ_GENERAL = [
-  ['كم مرة يتم تحديث الأسعار؟', 'يتحدث الموقع تلقائيًا كل ساعة. سعر الذهب العالمي يتغير مع كل تحديث، بينما يُحدِّث مزوّد أسعار العملات بياناته مرة يوميًا. وقت آخر تحديث مكتوب أعلى الصفحة.'],
+  ['كم مرة يتم تحديث الأسعار؟', 'يتحدث الموقع تلقائيًا كل 15 دقيقة تقريبًا، والأرقام تتغير في الصفحة المفتوحة وحدها بدون إعادة تحميل. سعر الذهب العالمي يتغير مع كل تحديث، بينما يُحدِّث مزوّد أسعار العملات بياناته مرة يوميًا. أسعار الوقود والتضخم والفائدة تتغير فقط عند صدور قرار أو بيان رسمي.'],
   ['هل هذا هو سعر البنك؟', 'السعر المعروض هو متوسط سعر السوق للعملة. البنوك وشركات الصرافة تحدد سعرًا للشراء وآخر للبيع، وعادةً يختلفان قليلًا عن هذا السعر.'],
   ['لماذا يختلف سعر الذهب عند الصاغة؟', 'سعر الجرام هنا محسوب من السعر العالمي لأوقية الذهب وسعر الدولار مقابل الجنيه. عند الشراء من محل الصاغة تُضاف المصنعية والدمغة وهامش ربح التاجر، وقد يختلف سعر السوق المحلي قليلًا حسب العرض والطلب.'],
   ['ما هو الجنيه الذهب؟', 'الجنيه الذهب وزنه 8 جرامات من الذهب عيار 21، لذلك سعره يساوي تقريبًا 8 أضعاف سعر جرام عيار 21، بالإضافة إلى المصنعية.'],
@@ -269,23 +308,32 @@ const FAQ_GOLD = [
   FAQ_GENERAL[3],
   ['ما هي أوقية الذهب؟', 'الأوقية (أونصة تروي) تساوي 31.1 جرامًا تقريبًا، وهي الوحدة التي يُسعَّر بها الذهب عالميًا بالدولار.'],
 ];
+const FAQ_FUEL = [
+  ['متى تتغير أسعار البنزين في مصر؟', `تحدد ${fuel.decidedBy} أسعار البنزين والسولار والغاز، وتجتمع بشكل دوري كل 3 أشهر لتقرر الزيادة أو التثبيت. السعر واحد في كل محطات الوقود على مستوى الجمهورية.`],
+  ['ما الفرق بين بنزين 92 و95؟', 'الرقم هو درجة الأوكتان، أي قدرة البنزين على مقاومة الاشتعال المبكر في المحرك. استخدم النوع الذي يوصي به دليل سيارتك؛ وضع بنزين أعلى من المطلوب لا يزيد الأداء غالبًا.'],
+  ['هل الأسعار تشمل كل المحافظات؟', 'نعم، أسعار الوقود في مصر موحدة رسميًا في كل المحطات. أسطوانة البوتاجاز قد تُباع بسعر أعلى من الموزعين حسب تكلفة التوصيل.'],
+];
+const FAQ_ECON = [
+  ['ما الفرق بين التضخم العام والتضخم الأساسي؟', 'التضخم العام يقيس تغيّر أسعار كل السلع والخدمات. التضخم الأساسي يحسبه البنك المركزي بعد استبعاد السلع الأكثر تقلبًا مثل الفاكهة والخضروات والسلع ذات الأسعار المحددة إداريًا، لذلك يعطي صورة أوضح عن اتجاه الأسعار.'],
+  ['متى يصدر معدل التضخم كل شهر؟', 'يصدر الجهاز المركزي للتعبئة العامة والإحصاء معدل التضخم عادةً حوالي يوم 10 من كل شهر عن الشهر السابق، ويصدر البنك المركزي التضخم الأساسي في نفس اليوم.'],
+  ['ما هو سعر عائد الإيداع والإقراض لليلة واحدة؟', 'هما سعرا الفائدة الأساسيان اللذان يحددهما البنك المركزي المصري (يُسمَّيان أيضًا «الكوريدور»). على أساسهما تتحرك فوائد الودائع والشهادات والقروض في البنوك.'],
+];
 
 // ---------------------------------------------------------------- pages
 const pages = [];
-const usdC = CURRENCIES[0];
 
 pages.push({
   pathKey: '',
+  live: true,
   title: `سعر الدولار والذهب اليوم في مصر | ${config.siteName}`,
-  description: `سعر الدولار اليوم في مصر ${fmt(cur.rates.USD)} جنيه، وجرام الذهب عيار 21 بـ ${fmt(cur.gold[21], 0)} جنيه. أسعار العملات والذهب مقابل الجنيه المصري مع محوّل عملات، بتحديث تلقائي.`,
-  data: clientData,
+  description: `سعر الدولار اليوم في مصر ${fmt(cur.rates.USD)} جنيه، وجرام الذهب عيار 21 بـ ${fmt(cur.gold[21], 0)} جنيه، وبنزين 92 بـ ${fmtP(fuelByKey.b92.price)} جنيه. أسعار العملات والذهب والوقود مع محوّل عملات، بتحديث تلقائي.`,
   body: (link) => `
 <section class="hero">
   <h1>سعر الدولار والذهب اليوم في مصر</h1>
   <p class="date">${esc(arDate(now))}</p>
   <div class="grid two">
-    ${priceCard({ label: '🇺🇸 الدولار الأمريكي', value: cur.rates.USD, unit: 'جنيه', prevValue: prev?.rates.USD, href: link('usd/'), accent: 'accent' })}
-    ${priceCard({ label: 'جرام الذهب عيار 21', value: cur.gold[21], unit: 'جنيه', d: 0, prevValue: prev?.gold[21], href: link('gold/'), accent: 'gold hl' })}
+    ${priceCard({ label: '🇺🇸 الدولار الأمريكي', unit: 'جنيه', bind: { kind: 'r', key: 'USD' }, href: link('usd/'), accent: 'accent' })}
+    ${priceCard({ label: 'جرام الذهب عيار 21', unit: 'جنيه', d: 0, bind: { kind: 'g', key: 21 }, href: link('gold/'), accent: 'gold hl' })}
   </div>
   ${updatedLine()}
 </section>
@@ -295,9 +343,22 @@ ${converter('USD', 'EGP', 1)}
   ${goldGrid(link)}
   <p class="note">بدون المصنعية. <a href="${link('gold/')}">كل أسعار الذهب وحاسبة الذهب ←</a></p>
 </section>
+<section class="card" aria-labelledby="fuel-h">
+  <h2 id="fuel-h">أسعار البنزين والسولار</h2>
+  ${fuelCards(['b92', 'b95', 'b80', 'diesel'])}
+  <p class="note">سارية من ${fuelEffective}. <a href="${link('fuel/')}">كل أسعار الوقود وحاسبة التفويل ←</a></p>
+</section>
 <section class="card" id="currencies" aria-labelledby="cur-h">
   <h2 id="cur-h">أسعار العملات مقابل الجنيه المصري</h2>
   ${ratesTable(link)}
+</section>
+<section class="card" aria-labelledby="econ-h">
+  <h2 id="econ-h">التضخم والفائدة</h2>
+  <div class="grid two">
+    ${pctCard('التضخم في المدن', inf.urbanAnnual, `${infMonth} · ${prevMonth}: ${pctB(inf.urbanAnnualPrev)}`)}
+    ${pctCard('فائدة الإيداع', cbe.deposit, `البنك المركزي · منذ ${arShortDate(dayDate(cbe.decisionDate))}`)}
+  </div>
+  <p class="note"><a href="${link('economy/')}">كل المؤشرات وماذا تعني لفلوسك ←</a></p>
 </section>
 ${shareBlock(`سعر الدولار النهارده ${fmt(cur.rates.USD)} جنيه، وجرام الذهب عيار 21 بـ ${fmt(cur.gold[21], 0)} جنيه 👇`)}
 ${faq(FAQ_GENERAL)}`,
@@ -305,16 +366,16 @@ ${faq(FAQ_GENERAL)}`,
 
 pages.push({
   pathKey: 'gold/',
+  live: true,
   title: `سعر الذهب اليوم في مصر عيار 21 و24 و18 | ${config.siteName}`,
-  description: `سعر جرام الذهب اليوم في مصر: عيار 21 بـ ${fmt(cur.gold[21], 0)} جنيه، وعيار 24 بـ ${fmt(cur.gold[24], 0)} جنيه، والجنيه الذهب بـ ${fmt(cur.gold.pound, 0)} جنيه. مع حاسبة الذهب، بتحديث كل ساعة.`,
-  data: clientData,
+  description: `سعر جرام الذهب اليوم في مصر: عيار 21 بـ ${fmt(cur.gold[21], 0)} جنيه، وعيار 24 بـ ${fmt(cur.gold[24], 0)} جنيه، والجنيه الذهب بـ ${fmt(cur.gold.pound, 0)} جنيه. مع حاسبة الذهب، بتحديث كل 15 دقيقة.`,
   body: (link) => `
 <section class="hero">
   <h1>سعر الذهب اليوم في مصر</h1>
   <p class="date">${esc(arDate(now))}</p>
   ${goldGrid(link, { full: true })}
   ${updatedLine()}
-  <p class="note">الأسعار محسوبة من السعر العالمي للأوقية (${fmt(cur.gold.ounceUsd)} دولار) وسعر الدولار (${fmt(cur.rates.USD)} جنيه)، ولا تشمل المصنعية أو الدمغة.</p>
+  <p class="note">الأسعار محسوبة من السعر العالمي للأوقية (<bdi${B('g', 'ounceUsd', 2)}>${fmt(cur.gold.ounceUsd)}</bdi> دولار) وسعر الدولار (<bdi${B('r', 'USD', 2)}>${fmt(cur.rates.USD)}</bdi> جنيه)، ولا تشمل المصنعية أو الدمغة.</p>
 </section>
 <section class="card gold-calc" aria-labelledby="gc-h">
   <h2 id="gc-h">حاسبة الذهب</h2>
@@ -329,6 +390,66 @@ ${shareBlock(`سعر جرام الذهب عيار 21 النهارده ${fmt(cur.
 ${faq(FAQ_GOLD)}`,
 });
 
+pages.push({
+  pathKey: 'fuel/',
+  title: `أسعار البنزين والسولار اليوم في مصر | ${config.siteName}`,
+  description: `أسعار البنزين اليوم في مصر: بنزين 92 بـ ${fmtP(fuelByKey.b92.price)} جنيه، و95 بـ ${fmtP(fuelByKey.b95.price)} جنيه، و80 بـ ${fmtP(fuelByKey.b80.price)} جنيه، والسولار بـ ${fmtP(fuelByKey.diesel.price)} جنيه للتر، سارية من ${fuelEffective}.`,
+  body: (link) => `
+<section class="hero">
+  <h1>أسعار البنزين والسولار اليوم في مصر</h1>
+  <p class="date">${esc(arDate(now))}</p>
+  ${fuelCards(fuel.items.map((i) => i.key))}
+  <p class="note">${fuelNote}</p>
+</section>
+<section class="card fuel-calc" aria-labelledby="fc-h">
+  <h2 id="fc-h">حاسبة تفويل العربية</h2>
+  <div class="conv-row">
+    <label class="field"><span>عدد اللترات</span><input id="fuel-liters" type="text" inputmode="decimal" autocomplete="off" value="40"></label>
+    <label class="field"><span>النوع</span><select id="fuel-type">${fuel.items
+      .filter((i) => i.unit === 'لتر')
+      .map((i) => `<option value="${i.price}"${i.highlight ? ' selected' : ''}>${i.name}</option>`)
+      .join('')}</select></label>
+  </div>
+  <p class="conv-result" id="fuel-result" aria-live="polite">40 لتر ${esc(fuelByKey.b92.name)} = <strong><bdi>${fmt(40 * fuelByKey.b92.price, 0)}</bdi> جنيه</strong></p>
+</section>
+${shareBlock(`أسعار البنزين النهارده: 92 بـ ${fmtP(fuelByKey.b92.price)} جنيه، 95 بـ ${fmtP(fuelByKey.b95.price)} جنيه، والسولار بـ ${fmtP(fuelByKey.diesel.price)} جنيه 👇`)}
+${faq(FAQ_FUEL)}`,
+});
+
+pages.push({
+  pathKey: 'economy/',
+  title: `معدل التضخم وأسعار الفائدة في مصر اليوم | ${config.siteName}`,
+  description: `معدل التضخم السنوي في مدن مصر ${fmt(inf.urbanAnnual, 1)}% في ${infMonth}، والتضخم الأساسي ${fmt(inf.coreAnnual, 1)}%. سعر عائد الإيداع لدى البنك المركزي المصري ${fmt(cbe.deposit, 2)}% والإقراض ${fmt(cbe.lending, 2)}%.`,
+  body: () => `
+<section class="hero">
+  <h1>معدل التضخم وأسعار الفائدة في مصر</h1>
+  <p class="date">${esc(arDate(now))}</p>
+  <h2>التضخم (بيانات ${infMonth})</h2>
+  <div class="grid two">
+    ${pctCard('التضخم في المدن', inf.urbanAnnual, `سنوي · ${prevMonth}: ${pctB(inf.urbanAnnualPrev)}`, 'econ hl')}
+    ${pctCard('التضخم الأساسي', inf.coreAnnual, `سنوي · ${prevMonth}: ${pctB(inf.coreAnnualPrev)}`)}
+    ${pctCard('تضخم الجمهورية', inf.nationalAnnual, `سنوي · ${prevMonth}: ${pctB(inf.nationalAnnualPrev)}`)}
+    ${pctCard('التضخم الشهري', inf.urbanMonthly, 'في المدن، مقارنة بالشهر السابق')}
+  </div>
+  <p class="note">صدرت في ${arShortDate(dayDate(inf.releasedOn))} عن <a href="https://www.capmas.gov.eg" rel="noopener">الجهاز المركزي للتعبئة العامة والإحصاء</a> و<a href="https://www.cbe.org.eg" rel="noopener">البنك المركزي المصري</a>.</p>
+</section>
+<section class="card" aria-labelledby="rates-h">
+  <h2 id="rates-h">أسعار الفائدة في البنك المركزي</h2>
+  <div class="grid two">
+    ${pctCard('فائدة الإيداع', cbe.deposit, `لليلة واحدة · منذ ${arShortDate(dayDate(cbe.decisionDate))}`, 'econ hl')}
+    ${pctCard('فائدة الإقراض', cbe.lending, `لليلة واحدة · منذ ${arShortDate(dayDate(cbe.decisionDate))}`)}
+  </div>
+  <p class="note">آخر قرار: ${esc(cbe.decisionText).replace(/(\d+(?:\.\d+)?%)/g, '<bdi>$1</bdi>')} في ${arShortDate(dayDate(cbe.decisionDate))}. ${esc(nextMeetingText)}.<br>مستهدف البنك المركزي للتضخم: <bdi>7%</bdi> (<bdi>±2%</bdi>) في المتوسط خلال الربع الرابع 2026.</p>
+</section>
+<section class="card prose" aria-labelledby="mean-h">
+  <h2 id="mean-h">ماذا تعني الأرقام دي لفلوسك؟</h2>
+  <p>اللي كان بيتكلف <strong>1,000 جنيه</strong> من سنة، بقى بيتكلف حوالي <strong><bdi>${fmt(1000 * (1 + inf.urbanAnnual / 100), 0)}</bdi> جنيه</strong> النهارده.</p>
+  <p>الفرق بين فائدة الإيداع (${pctB(cbe.deposit)}) ومعدل التضخم (${pctB(inf.urbanAnnual)}) اسمه <strong>العائد الحقيقي</strong>، وهو حاليًا حوالي <strong><bdi>${fmt(realRate, 1)}%</bdi> ${realRate >= 0 ? 'موجب' : 'سالب'}</strong>. فوائد الشهادات والودائع في البنوك تختلف من بنك لآخر.</p>
+</section>
+${shareBlock(`التضخم في مصر ${fmt(inf.urbanAnnual, 1)}% وفائدة الإيداع ${fmt(cbe.deposit, 0)}% 👇`)}
+${faq(FAQ_ECON)}`,
+});
+
 const QUICK_FOREIGN = [1, 5, 10, 20, 50, 100, 200, 500, 1000];
 const QUICK_EGP = [100, 500, 1000, 2000, 5000, 10000, 50000, 100000];
 
@@ -337,15 +458,15 @@ for (const c of CURRENCIES) {
   const unitText = c.unit > 1 ? `${c.unit} ${c.short}` : c.short;
   pages.push({
     pathKey: `${c.slug}/`,
+    live: true,
     title: `سعر ${c.name} اليوم في مصر مقابل الجنيه | ${config.siteName}`,
     description: `سعر ${c.name} (${c.code}) اليوم مقابل الجنيه المصري: ${c.unit > 1 ? `كل ${c.unit} ${c.short} = ` : ''}${fmt(rate * c.unit)} جنيه. محوّل عملات وجدول تحويل سريع، بتحديث تلقائي.`,
-    data: clientData,
     body: (link) => `
 <section class="hero">
   <h1>سعر ${c.name} اليوم في مصر</h1>
   <p class="date">${esc(arDate(now))}</p>
   <div class="grid one">
-    ${priceCard({ label: `${c.flag} ${c.unit > 1 ? `${c.unit} ${c.short}` : `1 ${c.short}`} بالجنيه المصري`, value: rate * c.unit, unit: 'جنيه', prevValue: prev ? prev.rates[c.code] * c.unit : null, accent: 'accent', full: true })}
+    ${priceCard({ label: `${c.flag} ${c.unit > 1 ? `${c.unit} ${c.short}` : `1 ${c.short}`} بالجنيه المصري`, unit: 'جنيه', bind: { kind: 'r', key: c.code, mult: c.unit }, accent: 'accent', chipMode: 'full' })}
   </div>
   ${updatedLine()}
 </section>
@@ -354,10 +475,10 @@ ${converter(c.code, 'EGP', c.unit)}
   <h2 id="q-h">جدول تحويل سريع</h2>
   <div class="grid two tables">
     <table class="mini-table"><caption>من ${c.short} إلى جنيه</caption><thead><tr><th scope="col">${c.short}</th><th scope="col" class="num">بالجنيه</th></tr></thead><tbody>
-      ${QUICK_FOREIGN.map((n) => `<tr><td><bdi>${fmt(n * c.unit, 0)}</bdi></td><td class="num"><bdi>${fmt(n * c.unit * rate)}</bdi></td></tr>`).join('')}
+      ${QUICK_FOREIGN.map((n) => `<tr><td><bdi>${fmt(n * c.unit, 0)}</bdi></td><td class="num"><bdi${B('r', c.code, 2, n * c.unit)}>${fmt(n * c.unit * rate)}</bdi></td></tr>`).join('')}
     </tbody></table>
     <table class="mini-table"><caption>من جنيه إلى ${c.short}</caption><thead><tr><th scope="col">جنيه</th><th scope="col" class="num">${c.short}</th></tr></thead><tbody>
-      ${QUICK_EGP.map((n) => `<tr><td><bdi>${fmt(n, 0)}</bdi></td><td class="num"><bdi>${fmt(n / rate)}</bdi></td></tr>`).join('')}
+      ${QUICK_EGP.map((n) => `<tr><td><bdi>${fmt(n, 0)}</bdi></td><td class="num"><bdi${B('ri', c.code, 2, n)}>${fmt(n / rate)}</bdi></td></tr>`).join('')}
     </tbody></table>
   </div>
 </section>
@@ -372,14 +493,15 @@ ${shareBlock(`سعر ${c.name} النهارده: ${unitText} = ${fmt(rate * c.un
 const textPage = (pathKey, title, description, html) =>
   pages.push({ pathKey, title: `${title} | ${config.siteName}`, description, body: () => `<article class="card prose"><h1>${title}</h1>${html}</article>` });
 
-textPage('about/', 'عن الموقع', `${config.siteName}: موقع مجاني لأسعار الدولار والعملات والذهب في مصر.`, `
-<p><strong>${esc(config.siteName)}</strong> موقع مجاني يعرض سعر الدولار والعملات الأجنبية مقابل الجنيه المصري، وأسعار الذهب في مصر بكل العيارات، بدون تسجيل وبدون تطبيقات.</p>
-<h2>من أين تأتي الأسعار؟</h2>
+textPage('about/', 'عن الموقع', `${config.siteName}: موقع مجاني لأسعار الدولار والعملات والذهب والوقود في مصر.`, `
+<p><strong>${esc(config.siteName)}</strong> موقع مجاني يعرض سعر الدولار والعملات الأجنبية مقابل الجنيه المصري، وأسعار الذهب بكل العيارات، وأسعار البنزين والسولار، ومعدلات التضخم والفائدة في مصر، بدون تسجيل وبدون تطبيقات.</p>
+<h2>من أين تأتي الأرقام؟</h2>
 <p>أسعار العملات من <a href="https://www.exchangerate-api.com" rel="noopener">ExchangeRate-API</a>، وسعر الذهب العالمي من <a href="https://gold-api.com" rel="noopener">gold-api.com</a>. نحسب سعر جرام الذهب بالجنيه من سعر الأوقية بالدولار وسعر الدولار مقابل الجنيه، ثم حسب نسبة الذهب في كل عيار.</p>
-<h2>كم مرة تتحدث الأسعار؟</h2>
-<p>يتحدث الموقع تلقائيًا كل ساعة. سعر الذهب العالمي يتغير مع كل تحديث، وأسعار العملات يُحدِّثها المزوّد مرة يوميًا.</p>
+<p>أسعار الوقود من قرارات ${esc(fuel.decidedBy)}. معدلات التضخم من الجهاز المركزي للتعبئة العامة والإحصاء والبنك المركزي المصري، وأسعار الفائدة من قرارات لجنة السياسة النقدية بالبنك المركزي المصري.</p>
+<h2>كم مرة تتحدث الأرقام؟</h2>
+<p>يتحدث الموقع تلقائيًا كل 15 دقيقة تقريبًا. سعر الذهب العالمي يتغير مع كل تحديث، وأسعار العملات يُحدِّثها المزوّد مرة يوميًا. أسعار الوقود والتضخم والفائدة نحدّثها عند صدور القرارات والبيانات الرسمية.</p>
 <h2>تنبيه</h2>
-<p>الأسعار المعروضة استرشادية للمعلومة فقط، وقد تختلف عن أسعار البيع والشراء في البنوك وشركات الصرافة ومحلات الصاغة. الموقع لا يقدم نصائح مالية أو استثمارية.</p>`);
+<p>الأرقام المعروضة استرشادية للمعلومة فقط، وقد تختلف عن أسعار البيع والشراء في البنوك وشركات الصرافة ومحلات الصاغة. الموقع لا يقدم نصائح مالية أو استثمارية.</p>`);
 
 textPage('privacy/', 'سياسة الخصوصية', `سياسة الخصوصية لموقع ${config.siteName}.`, `
 <p>نحترم خصوصيتك. توضّح هذه الصفحة البيانات التي قد تُجمع عند استخدامك للموقع.</p>
@@ -388,7 +510,7 @@ textPage('privacy/', 'سياسة الخصوصية', `سياسة الخصوصية
 <h2>الإعلانات وملفات تعريف الارتباط (الكوكيز)</h2>
 <p>نعرض إعلانات من خلال Google AdSense. تستخدم Google وشركاؤها ملفات تعريف الارتباط لعرض إعلانات بناءً على زياراتك السابقة لهذا الموقع أو لمواقع أخرى. يمكنك إيقاف الإعلانات المخصّصة من <a href="https://adssettings.google.com" rel="noopener">إعدادات الإعلانات في Google</a>، ومعرفة المزيد عن <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">طريقة استخدام Google للبيانات في مواقع الشركاء</a>.</p>
 <h2>إحصائيات الزيارات</h2>
-<p>قد نستخدم أدوات إحصاء (مثل Google Analytics) لمعرفة عدد الزيارات والصفحات الأكثر استخدامًا بشكل مجمّع، بهدف تحسين الموقع.</p>
+<p>قد نستخدم أدوات إحصاء (مثل Google Analytics أو Cloudflare Web Analytics) لمعرفة عدد الزيارات والصفحات الأكثر استخدامًا بشكل مجمّع، بهدف تحسين الموقع.</p>
 <h2>روابط خارجية</h2>
 <p>قد يحتوي الموقع على روابط لمواقع أخرى، ولسنا مسؤولين عن سياسات الخصوصية الخاصة بها.</p>
 <h2>التواصل</h2>
@@ -408,6 +530,9 @@ for (const pg of pages) {
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, 'index.html'), layout(pg));
 }
+
+// Live data the open pages poll every few minutes (numbers update in place, no reload)
+await fs.writeFile(path.join(DIST, 'data.json'), JSON.stringify(clientData));
 
 // 404 (served from any depth, so links are root-absolute)
 const abs = (to) => BASE_PATH + to;
