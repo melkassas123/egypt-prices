@@ -210,6 +210,9 @@ ${sub ? `<span class="pc-sub">${sub}</span>` : bind ? chip(bind, d, chipMode) : 
 }
 
 // Under the converter: the amount in grams of 21k gold, or (for small amounts) one gram's price in that currency
+// Real flag images (the same on every phone and computer; emoji flags don't show on many devices)
+const flagImg = (c, link) => `<img class="flag" src="${link('').replace(/index\.html$/, '')}assets/flags/${c.cc}.svg" alt="" width="24" height="18" loading="lazy" decoding="async">`;
+
 const goldHint = (amount, fromCode) => {
   const g = (amount * cur.rates[fromCode]) / cur.gold[21];
   if (g >= 1) return `يعادل تقريبًا <strong><bdi>${fmt(g, g < 10 ? 2 : 1)}</bdi> جرام ذهب عيار 21</strong>`;
@@ -266,7 +269,7 @@ function ratesTable(link, exclude = null) {
   const rows = CURRENCIES.filter((c) => c.code !== exclude)
     .map(
       (c) => `<tr>
-<td><a href="${link(c.slug + '/')}"><span class="flag" aria-hidden="true">${c.flag}</span> ${c.name}${c.unit > 1 ? ` <small>(لكل ${c.unit})</small>` : ''}</a></td>
+<td><a href="${link(c.slug + '/')}">${flagImg(c, link)}${c.name}${c.unit > 1 ? ` <small>(لكل ${c.unit})</small>` : ''}</a></td>
 <td class="num"><bdi${B('r', c.code, 2, c.unit)}>${fmt(cur.rates[c.code] * c.unit)}</bdi></td>
 <td class="num">${chip({ kind: 'r', key: c.code }, 2, 'mini')}</td>
 </tr>`,
@@ -392,7 +395,7 @@ pages.push({
   <h1>سعر الدولار والذهب اليوم في مصر</h1>
   <p class="date">${esc(arDate(now))}</p>
   <div class="grid two">
-    ${priceCard({ label: '🇺🇸 الدولار الأمريكي', unit: 'جنيه', bind: { kind: 'r', key: 'USD' }, href: link('usd/'), accent: 'accent' })}
+    ${priceCard({ label: `${flagImg(CURRENCIES[0], link)}الدولار الأمريكي`, unit: 'جنيه', bind: { kind: 'r', key: 'USD' }, href: link('usd/'), accent: 'accent' })}
     ${priceCard({ label: 'جرام الذهب عيار 21', unit: 'جنيه', d: 0, bind: { kind: 'g', key: 21 }, href: link('gold/'), accent: 'gold hl' })}
   </div>
   ${updatedLine()}
@@ -610,8 +613,6 @@ ${shareBlock('economy/', `التضخم والفائدة في مصر 📊
 ${faq(FAQ_ECON)}`,
 });
 
-const QUICK_FOREIGN = [1, 5, 10, 20, 50, 100, 200, 500, 1000];
-const QUICK_EGP = [100, 500, 1000, 2000, 5000, 10000, 50000, 100000];
 
 for (const c of CURRENCIES) {
   const rate = cur.rates[c.code];
@@ -620,13 +621,13 @@ for (const c of CURRENCIES) {
     pathKey: `${c.slug}/`,
     live: true,
     title: `سعر ${c.name} اليوم في مصر مقابل الجنيه | ${config.siteName}`,
-    description: `سعر ${c.name} (${c.code}) اليوم مقابل الجنيه المصري: ${c.unit > 1 ? `كل ${c.unit} ${c.short} = ` : ''}${fmt(rate * c.unit)} جنيه. محوّل عملات وجدول تحويل سريع، بتحديث تلقائي.`,
+    description: `سعر ${c.name} (${c.code}) اليوم مقابل الجنيه المصري: ${c.unit > 1 ? `كل ${c.unit} ${c.short} = ` : ''}${fmt(rate * c.unit)} جنيه. مع أسعار البنوك ومحوّل عملات، بتحديث تلقائي.`,
     body: (link) => `
 <section class="hero">
   <h1>سعر ${c.name} اليوم في مصر</h1>
   <p class="date">${esc(arDate(now))}</p>
   <div class="grid one">
-    ${priceCard({ label: `${c.flag} ${c.unit > 1 ? `${c.unit} ${c.short}` : `1 ${c.short}`} بالجنيه المصري`, unit: 'جنيه', bind: { kind: 'r', key: c.code, mult: c.unit }, accent: 'accent', chipMode: 'full' })}
+    ${priceCard({ label: `${flagImg(c, link)}${c.unit > 1 ? `${c.unit} ${c.short}` : `1 ${c.short}`} بالجنيه المصري`, unit: 'جنيه', bind: { kind: 'r', key: c.code, mult: c.unit }, accent: 'accent', chipMode: 'full' })}
   </div>
   ${updatedLine()}
 </section>
@@ -636,17 +637,6 @@ ${bankCodes.includes(c.code) ? `<section class="card" aria-labelledby="bk-h">
   ${bankHelp}
 </section>` : ''}
 ${converter(c.code, 'EGP', c.unit)}
-<section class="card" aria-labelledby="q-h">
-  <h2 id="q-h">جدول تحويل سريع</h2>
-  <div class="grid two tables">
-    <table class="mini-table"><caption>من ${c.short} إلى جنيه</caption><thead><tr><th scope="col">${c.short}</th><th scope="col" class="num">بالجنيه</th></tr></thead><tbody>
-      ${QUICK_FOREIGN.map((n) => `<tr><td><bdi>${fmt(n * c.unit, 0)}</bdi></td><td class="num"><bdi${B('r', c.code, 2, n * c.unit)}>${fmt(n * c.unit * rate)}</bdi></td></tr>`).join('')}
-    </tbody></table>
-    <table class="mini-table"><caption>من جنيه إلى ${c.short}</caption><thead><tr><th scope="col">جنيه</th><th scope="col" class="num">${c.short}</th></tr></thead><tbody>
-      ${QUICK_EGP.map((n) => `<tr><td><bdi>${fmt(n, 0)}</bdi></td><td class="num"><bdi${B('ri', c.code, 2, n)}>${fmt(n / rate)}</bdi></td></tr>`).join('')}
-    </tbody></table>
-  </div>
-</section>
 <section class="card" aria-labelledby="o-h">
   <h2 id="o-h">عملات أخرى</h2>
   ${ratesTable(link, c.code)}

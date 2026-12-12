@@ -100,7 +100,7 @@ site.config.json              ← your settings
 scripts/fetch-data.mjs        ← gets and validates prices
 scripts/build.mjs             ← generates all pages
 scripts/lib/currencies.mjs    ← currency list, karats
-src/assets/                   ← CSS, JS, fonts (Cairo, OFL licence), icons
+src/assets/                   ← CSS, JS, fonts (Cairo, OFL licence), icons, flags (flag-icons, MIT)
 data/latest.json              ← latest prices (updated hourly by the bot)
 data/history.json             ← one snapshot per day (for ▲▼ arrows)
 data/manual.json              ← fuel prices, inflation, interest rates (update on official announcements)
