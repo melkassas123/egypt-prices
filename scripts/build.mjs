@@ -173,8 +173,7 @@ ${adSlot('bottom')}
 <footer class="site-footer">
   <div class="wrap">
     <nav class="footer-nav"><a href="${link('')}">الرئيسية</a><a href="${link('gold/')}">أسعار الذهب</a><a href="${link('fuel/')}">أسعار البنزين</a><a href="${link('economy/')}">التضخم والفائدة</a><a href="${link('about/')}">عن الموقع</a><a href="${link('privacy/')}">سياسة الخصوصية</a><a href="${link('contact/')}">تواصل معنا</a></nav>
-    <p class="sources">أسعار العملات: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> · سعر الذهب العالمي: <a href="https://gold-api.com" rel="noopener">gold-api.com</a></p>
-    <p>الأسعار المعروضة استرشادية للمعلومة فقط، وليست نصيحة مالية أو استثمارية.</p>
+${latest.fx.source === 'exchangerate-api' ? `    <p class="sources"><a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a></p>\n` : ''}    <p>الأسعار المعروضة استرشادية للمعلومة فقط، وليست نصيحة مالية أو استثمارية.</p>
     <p>© ${now.getFullYear()} ${esc(config.siteName)}</p>
   </div>
 </footer>
@@ -496,7 +495,7 @@ const textPage = (pathKey, title, description, html) =>
 textPage('about/', 'عن الموقع', `${config.siteName}: موقع مجاني لأسعار الدولار والعملات والذهب والوقود في مصر.`, `
 <p><strong>${esc(config.siteName)}</strong> موقع مجاني يعرض سعر الدولار والعملات الأجنبية مقابل الجنيه المصري، وأسعار الذهب بكل العيارات، وأسعار البنزين والسولار، ومعدلات التضخم والفائدة في مصر، بدون تسجيل وبدون تطبيقات.</p>
 <h2>من أين تأتي الأرقام؟</h2>
-<p>أسعار العملات من <a href="https://www.exchangerate-api.com" rel="noopener">ExchangeRate-API</a>، وسعر الذهب العالمي من <a href="https://gold-api.com" rel="noopener">gold-api.com</a>. نحسب سعر جرام الذهب بالجنيه من سعر الأوقية بالدولار وسعر الدولار مقابل الجنيه، ثم حسب نسبة الذهب في كل عيار.</p>
+<p>أسعار العملات من مصادر بيانات أسعار صرف مفتوحة، وسعر الذهب العالمي من مزوّد بيانات المعادن gold-api.com. نحسب سعر جرام الذهب بالجنيه من سعر الأوقية بالدولار وسعر الدولار مقابل الجنيه، ثم حسب نسبة الذهب في كل عيار.</p>
 <p>أسعار الوقود من قرارات ${esc(fuel.decidedBy)}. معدلات التضخم من الجهاز المركزي للتعبئة العامة والإحصاء والبنك المركزي المصري، وأسعار الفائدة من قرارات لجنة السياسة النقدية بالبنك المركزي المصري.</p>
 <h2>كم مرة تتحدث الأرقام؟</h2>
 <p>يتحدث الموقع تلقائيًا كل 15 دقيقة تقريبًا. سعر الذهب العالمي يتغير مع كل تحديث، وأسعار العملات يُحدِّثها المزوّد مرة يوميًا. أسعار الوقود والتضخم والفائدة نحدّثها عند صدور القرارات والبيانات الرسمية.</p>

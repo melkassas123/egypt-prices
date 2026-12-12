@@ -74,7 +74,7 @@ To add or remove currencies, edit `scripts/lib/currencies.mjs`.
 These change only when the government or the Central Bank announces a decision, and there's no free live source for them, so they're kept in `data/manual.json` with their dates. When a new decision comes out (fuel committee every ~3 months, inflation around the 10th of each month, Central Bank meetings about every 6 weeks), update the numbers and dates there and commit. If the date of the next Central Bank meeting passes without an update, the page says it's waiting for the new decision instead of showing an old "next meeting" date.
 
 ## Data sources
-- **Exchange rates:** [ExchangeRate-API](https://www.exchangerate-api.com) open access. It's free, allows commercial use, updates once a day, and **requires the attribution link** that's already in the footer (don't remove it). The fallback is the free [fawazahmed0 currency API](https://github.com/fawazahmed0/exchange-api) (CC0).
+- **Exchange rates:** the free [fawazahmed0 currency API](https://github.com/fawazahmed0/exchange-api) (CC0 — no credit required), updated once a day. Backup: [ExchangeRate-API](https://www.exchangerate-api.com) open access, which requires a credit link on pages showing its rates — the footer shows that link automatically, only while the backup is being used.
 - **Gold:** [gold-api.com](https://gold-api.com) live gold price in USD per ounce (commercial use allowed), with the fawazahmed0 API as fallback. The EGP price per gram = ounce price × USD/EGP ÷ 31.1035 × karat/24.
 
 ### Known limitations

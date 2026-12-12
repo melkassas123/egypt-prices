@@ -136,8 +136,11 @@ const prev = await readJSON(LATEST, null);
 // Gold is checked every run (~15 min). Exchange-rate providers only update daily and ask for
 // at most ~hourly requests, so currencies are re-checked once an hour.
 const FX_EVERY_MS = 55 * 60 * 1000;
-const fxDue = !prev?.fx?.checkedAt || prev.fx.stale || Date.now() - new Date(prev.fx.checkedAt).getTime() >= FX_EVERY_MS;
-const fx = fxDue ? await firstWorking('exchange rates', [fxExchangeRateApi, fxFawaz]) : null;
+const onBackup = prev?.fx?.source !== 'fawazahmed0-currency-api'; // retry the main source every run while on the backup
+const fxDue = !prev?.fx?.checkedAt || prev.fx.stale || onBackup || Date.now() - new Date(prev.fx.checkedAt).getTime() >= FX_EVERY_MS;
+// Main source: fawazahmed0 currency API (CC0, no credit needed). Backup: ExchangeRate-API (needs a credit link,
+// which the site shows automatically only while the backup is in use).
+const fx = fxDue ? await firstWorking('exchange rates', [fxFawaz, fxExchangeRateApi]) : null;
 if (!fxDue) console.log('· exchange rates: checked less than an hour ago, keeping them');
 const gold = await firstWorking('gold', [goldGoldApi, goldFawaz]);
 
