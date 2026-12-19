@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-19T02:45:00.066Z",
+  "fetchedAt": "2026-12-19T08:42:36.939Z",
   "fx": {
     "source": "fawazahmed0-currency-api",
     "updatedAt": "2026-12-18T00:00:00.000Z",
@@ -22,11 +22,11 @@
       "CHF": 0.86649845,
       "JPY": 161.09601072
     },
-    "checkedAt": "2026-12-19T02:45:00.066Z"
+    "checkedAt": "2026-12-19T08:42:36.939Z"
   },
   "gold": {
     "source": "gold-api",
-    "updatedAt": "2026-12-19T02:44:40.000Z",
+    "updatedAt": "2026-12-19T08:42:10.000Z",
     "xauUsd": 3657.75
   },
   "banks": {
@@ -34,7 +34,7 @@
       "name": "البنك المركزي المصري",
       "ref": true,
       "url": "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates",
-      "fetchedAt": "2026-12-19T02:45:00.066Z",
+      "fetchedAt": "2026-12-19T08:42:36.939Z",
       "rates": {
         "USD": {
           "buy": 54.0831,
@@ -98,7 +98,7 @@
       "name": "بنك مصر",
       "ref": false,
       "url": "https://www.banquemisr.com/en/Home/CAPITAL-MARKETS/Exchange-Rates-and-Currencies",
-      "fetchedAt": "2026-12-19T02:45:00.066Z",
+      "fetchedAt": "2026-12-19T08:42:36.939Z",
       "rates": {
         "USD": {
           "buy": 54.1,
@@ -158,7 +158,7 @@
       "name": "مصرف أبوظبي الإسلامي",
       "ref": false,
       "url": "https://www.adib.eg/Foreign-Currencies",
-      "fetchedAt": "2026-12-19T02:45:00.066Z",
+      "fetchedAt": "2026-12-19T08:42:36.939Z",
       "rates": {
         "USD": {
           "buy": 54.33,
@@ -206,7 +206,7 @@
       "name": "كريدي أجريكول",
       "ref": false,
       "url": "https://www.ca-egypt.com/en/",
-      "fetchedAt": "2026-12-19T02:45:00.066Z",
+      "fetchedAt": "2026-12-19T08:42:36.939Z",
       "rates": {
         "USD": {
           "buy": 54.06,
@@ -270,7 +270,7 @@
       "name": "بنك البركة",
       "ref": false,
       "url": "https://www.albaraka.com.eg/personal/exchange-rates/",
-      "fetchedAt": "2026-12-19T02:45:00.066Z",
+      "fetchedAt": "2026-12-19T08:42:36.939Z",
       "rates": {
         "USD": {
           "buy": 54.1,
@@ -351,7 +351,7 @@
       "edahab",
       "masrawy"
     ],
-    "fetchedAt": "2026-12-19T02:45:12.151Z",
+    "fetchedAt": "2026-12-19T08:42:52.780Z",
     "premium": 0.0427
   }
 }
