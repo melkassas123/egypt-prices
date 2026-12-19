@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-19T18:55:40.842Z",
+  "fetchedAt": "2026-12-19T22:01:05.998Z",
   "fx": {
     "source": "fawazahmed0-currency-api",
     "updatedAt": "2026-12-19T00:00:00.000Z",
@@ -22,11 +22,11 @@
       "CHF": 0.86898725,
       "JPY": 161.79542146
     },
-    "checkedAt": "2026-12-19T18:55:40.842Z"
+    "checkedAt": "2026-12-19T22:01:05.998Z"
   },
   "gold": {
     "source": "gold-api",
-    "updatedAt": "2026-12-19T18:55:11.000Z",
+    "updatedAt": "2026-12-19T22:01:00.000Z",
     "xauUsd": 3657.75
   },
   "banks": {
@@ -158,7 +158,7 @@
       "name": "مصرف أبوظبي الإسلامي",
       "ref": false,
       "url": "https://www.adib.eg/Foreign-Currencies",
-      "fetchedAt": "2026-12-19T18:55:40.842Z",
+      "fetchedAt": "2026-12-19T22:01:05.998Z",
       "rates": {
         "USD": {
           "buy": 54.33,
@@ -206,7 +206,7 @@
       "name": "كريدي أجريكول",
       "ref": false,
       "url": "https://www.ca-egypt.com/en/",
-      "fetchedAt": "2026-12-19T18:55:40.842Z",
+      "fetchedAt": "2026-12-19T22:01:05.998Z",
       "rates": {
         "USD": {
           "buy": 54.06,
@@ -351,7 +351,7 @@
       "edahab",
       "masrawy"
     ],
-    "fetchedAt": "2026-12-19T18:56:11.578Z",
+    "fetchedAt": "2026-12-19T22:01:22.222Z",
     "premium": 0.0383
   }
 }
