@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-20T20:11:09.449Z",
+  "fetchedAt": "2026-12-20T23:43:01.233Z",
   "fx": {
     "source": "fawazahmed0-currency-api",
     "updatedAt": "2026-12-20T00:00:00.000Z",
@@ -22,19 +22,19 @@
       "CHF": 0.86960643,
       "JPY": 161.76450193
     },
-    "checkedAt": "2026-12-20T20:11:09.449Z"
+    "checkedAt": "2026-12-20T23:43:01.233Z"
   },
   "gold": {
     "source": "gold-api",
-    "updatedAt": "2026-12-20T20:11:02.000Z",
-    "xauUsd": 3657.75
+    "updatedAt": "2026-12-20T23:42:32.000Z",
+    "xauUsd": 3668.310059
   },
   "banks": {
     "cbe": {
       "name": "البنك المركزي المصري",
       "ref": true,
       "url": "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates",
-      "fetchedAt": "2026-12-20T20:11:09.449Z",
+      "fetchedAt": "2026-12-20T23:43:01.233Z",
       "rates": {
         "USD": {
           "buy": 54.0214,
@@ -98,7 +98,7 @@
       "name": "بنك مصر",
       "ref": false,
       "url": "https://www.banquemisr.com/en/Home/CAPITAL-MARKETS/Exchange-Rates-and-Currencies",
-      "fetchedAt": "2026-12-20T20:11:09.449Z",
+      "fetchedAt": "2026-12-20T23:43:01.233Z",
       "rates": {
         "USD": {
           "buy": 54.03,
@@ -162,7 +162,7 @@
       "name": "مصرف أبوظبي الإسلامي",
       "ref": false,
       "url": "https://www.adib.eg/Foreign-Currencies",
-      "fetchedAt": "2026-12-20T20:11:09.449Z",
+      "fetchedAt": "2026-12-20T23:43:01.233Z",
       "rates": {
         "USD": {
           "buy": 54.12,
@@ -210,7 +210,7 @@
       "name": "كريدي أجريكول",
       "ref": false,
       "url": "https://www.ca-egypt.com/en/",
-      "fetchedAt": "2026-12-20T16:14:21.840Z",
+      "fetchedAt": "2026-12-20T23:43:01.233Z",
       "rates": {
         "USD": {
           "buy": 54,
@@ -274,7 +274,7 @@
       "name": "بنك البركة",
       "ref": false,
       "url": "https://www.albaraka.com.eg/personal/exchange-rates/",
-      "fetchedAt": "2026-12-20T20:11:09.449Z",
+      "fetchedAt": "2026-12-20T23:43:01.233Z",
       "rates": {
         "USD": {
           "buy": 54.03,
@@ -355,7 +355,7 @@
       "edahab",
       "masrawy"
     ],
-    "fetchedAt": "2026-12-20T20:11:41.154Z",
-    "premium": 0.03905
+    "fetchedAt": "2026-12-20T23:43:18.517Z",
+    "premium": 0.03606
   }
 }
