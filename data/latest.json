@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-27T20:12:48.439Z",
+  "fetchedAt": "2026-12-28T00:02:33.515Z",
   "fx": {
     "source": "fawazahmed0-currency-api",
     "updatedAt": "2026-12-27T00:00:00.000Z",
@@ -22,19 +22,19 @@
       "CHF": 0.86166489,
       "JPY": 161.91669312
     },
-    "checkedAt": "2026-12-27T20:12:48.439Z"
+    "checkedAt": "2026-12-28T00:02:33.515Z"
   },
   "gold": {
     "source": "gold-api",
-    "updatedAt": "2026-12-27T20:12:46.000Z",
-    "xauUsd": 3636.98999
+    "updatedAt": "2026-12-28T00:02:16.000Z",
+    "xauUsd": 3621.139893
   },
   "banks": {
     "cbe": {
       "name": "البنك المركزي المصري",
       "ref": true,
       "url": "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates",
-      "fetchedAt": "2026-12-27T20:12:48.439Z",
+      "fetchedAt": "2026-12-28T00:02:33.515Z",
       "rates": {
         "USD": {
           "buy": 53.8171,
@@ -98,7 +98,7 @@
       "name": "بنك مصر",
       "ref": false,
       "url": "https://www.banquemisr.com/en/Home/CAPITAL-MARKETS/Exchange-Rates-and-Currencies",
-      "fetchedAt": "2026-12-27T20:12:48.439Z",
+      "fetchedAt": "2026-12-28T00:02:33.515Z",
       "rates": {
         "USD": {
           "buy": 53.83,
@@ -162,7 +162,7 @@
       "name": "مصرف أبوظبي الإسلامي",
       "ref": false,
       "url": "https://www.adib.eg/Foreign-Currencies",
-      "fetchedAt": "2026-12-27T20:12:48.439Z",
+      "fetchedAt": "2026-12-28T00:02:33.515Z",
       "rates": {
         "USD": {
           "buy": 53.85,
@@ -210,7 +210,7 @@
       "name": "كريدي أجريكول",
       "ref": false,
       "url": "https://www.ca-egypt.com/en/",
-      "fetchedAt": "2026-12-27T15:44:45.524Z",
+      "fetchedAt": "2026-12-28T00:02:33.515Z",
       "rates": {
         "USD": {
           "buy": 53.79,
@@ -274,7 +274,7 @@
       "name": "بنك البركة",
       "ref": false,
       "url": "https://www.albaraka.com.eg/personal/exchange-rates/",
-      "fetchedAt": "2026-12-27T20:12:48.439Z",
+      "fetchedAt": "2026-12-28T00:02:33.515Z",
       "rates": {
         "USD": {
           "buy": 53.83,
@@ -348,14 +348,13 @@
     }
   },
   "goldLocal": {
-    "sell21": 5629,
-    "buy21": 5600,
+    "sell21": 5627,
+    "buy21": 5592,
     "sources": [
       "isagha",
-      "edahab",
-      "masrawy"
+      "edahab"
     ],
-    "fetchedAt": "2026-12-27T20:13:16.485Z",
-    "premium": 0.02119
+    "fetchedAt": "2026-12-28T00:02:48.771Z",
+    "premium": 0.0253
   }
 }
