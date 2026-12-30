@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-30T02:48:45.658Z",
+  "fetchedAt": "2026-12-30T09:59:08.661Z",
   "fx": {
     "source": "fawazahmed0-currency-api",
     "updatedAt": "2026-12-29T00:00:00.000Z",
@@ -22,19 +22,19 @@
       "CHF": 0.86597448,
       "JPY": 162.75259151
     },
-    "checkedAt": "2026-12-30T02:48:45.658Z"
+    "checkedAt": "2026-12-30T09:59:08.661Z"
   },
   "gold": {
     "source": "gold-api",
-    "updatedAt": "2026-12-30T02:48:24.000Z",
-    "xauUsd": 3549.570068
+    "updatedAt": "2026-12-30T09:58:55.000Z",
+    "xauUsd": 3548.219971
   },
   "banks": {
     "cbe": {
       "name": "البنك المركزي المصري",
       "ref": true,
       "url": "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates",
-      "fetchedAt": "2026-12-30T02:48:45.658Z",
+      "fetchedAt": "2026-12-30T09:59:08.661Z",
       "rates": {
         "USD": {
           "buy": 53.7375,
@@ -98,63 +98,59 @@
       "name": "بنك مصر",
       "ref": false,
       "url": "https://www.banquemisr.com/en/Home/CAPITAL-MARKETS/Exchange-Rates-and-Currencies",
-      "fetchedAt": "2026-12-30T02:48:45.658Z",
+      "fetchedAt": "2026-12-30T09:59:08.661Z",
       "rates": {
         "USD": {
-          "buy": 53.75,
-          "sell": 53.85
+          "buy": 53.55,
+          "sell": 53.65
         },
         "EUR": {
-          "buy": 57.3083,
-          "sell": 57.5657
+          "buy": 56.8005,
+          "sell": 57.046
         },
         "GBP": {
-          "buy": 68.6226,
-          "sell": 68.9765
+          "buy": 68.0567,
+          "sell": 68.3555
         },
         "AED": {
-          "buy": 14.62,
-          "sell": 14.6626
+          "buy": 14.5656,
+          "sell": 14.609
         },
         "AUD": {
-          "buy": 34.9429,
-          "sell": 35.1587
+          "buy": 34.6843,
+          "sell": 34.9154
         },
         "BHD": {
-          "buy": 140.5008,
-          "sell": 142.8382
+          "buy": 139.978,
+          "sell": 142.3077
         },
         "CAD": {
-          "buy": 37.3835,
-          "sell": 37.5471
+          "buy": 37.1025,
+          "sell": 37.2544
         },
         "CHF": {
-          "buy": 62.0383,
-          "sell": 62.348
+          "buy": 61.6509,
+          "sell": 61.9086
         },
         "CNY": {
-          "buy": 8.04087,
-          "sell": 8.072495
+          "buy": 8.02644,
+          "sell": 8.055677
         },
         "JOD": {
-          "buy": 75.3329,
-          "sell": 76.0593
+          "buy": 75.0526,
+          "sell": 75.7768
         },
         "KWD": {
-          "buy": 170.6349,
-          "sell": 173.6817
+          "buy": 170,
+          "sell": 173.0366
         },
         "OMR": {
-          "buy": 137.7005,
-          "sell": 139.8665
-        },
-        "QAR": {
-          "buy": 13.9278,
-          "sell": 14.7757
+          "buy": 137.1881,
+          "sell": 139.347
         },
         "SAR": {
-          "buy": 14.2478,
-          "sell": 14.3504
+          "buy": 14.1948,
+          "sell": 14.2895
         }
       }
     },
@@ -210,63 +206,63 @@
       "name": "كريدي أجريكول",
       "ref": false,
       "url": "https://www.ca-egypt.com/en/",
-      "fetchedAt": "2026-12-30T02:48:45.658Z",
+      "fetchedAt": "2026-12-30T09:59:08.661Z",
       "rates": {
         "USD": {
-          "buy": 53.71,
-          "sell": 53.81
+          "buy": 53.55,
+          "sell": 53.65
         },
         "EUR": {
-          "buy": 57.27,
-          "sell": 57.52
+          "buy": 56.8,
+          "sell": 57.05
         },
         "GBP": {
-          "buy": 68.57,
-          "sell": 68.93
+          "buy": 68.06,
+          "sell": 68.36
         },
         "CAD": {
-          "buy": 37.35,
-          "sell": 37.52
+          "buy": 37.1,
+          "sell": 37.25
         },
         "SAR": {
-          "buy": 14.24,
-          "sell": 14.35
+          "buy": 14.2,
+          "sell": 14.3
         },
         "QAR": {
-          "buy": 14.66,
-          "sell": 14.76
+          "buy": 14.62,
+          "sell": 14.72
         },
         "OMR": {
-          "buy": 138.82,
-          "sell": 139.77
+          "buy": 138.41,
+          "sell": 139.35
         },
         "AUD": {
-          "buy": 34.92,
-          "sell": 35.13
+          "buy": 34.68,
+          "sell": 34.92
         },
         "BHD": {
-          "buy": 141.76,
-          "sell": 142.71
+          "buy": 141.34,
+          "sell": 142.3
         },
         "JOD": {
-          "buy": 75.48,
-          "sell": 75.79
+          "buy": 75.26,
+          "sell": 75.56
         },
         "AED": {
-          "buy": 14.55,
-          "sell": 14.65
+          "buy": 14.51,
+          "sell": 14.61
         },
         "KWD": {
-          "buy": 171.46,
-          "sell": 173.44
+          "buy": 170.87,
+          "sell": 172.84
         },
         "CHF": {
-          "buy": 61.98,
-          "sell": 62.3
+          "buy": 61.65,
+          "sell": 61.91
         },
         "CNY": {
-          "buy": 8.05,
-          "sell": 8.06
+          "buy": 8.04,
+          "sell": 8.05
         }
       }
     },
@@ -306,56 +302,56 @@
       "name": "بنك الكويت الوطني - مصر",
       "ref": false,
       "url": "https://www.nbk.com/egypt/personal/currency-rates.html",
-      "fetchedAt": "2026-12-30T02:48:45.658Z",
+      "fetchedAt": "2026-12-30T09:59:08.661Z",
       "rates": {
         "USD": {
-          "buy": 53.75,
-          "sell": 53.85
+          "buy": 53.56,
+          "sell": 53.66
         },
         "GBP": {
-          "buy": 68.6226,
-          "sell": 68.9765
+          "buy": 68.0694,
+          "sell": 68.3682
         },
         "CHF": {
-          "buy": 62.0383,
-          "sell": 62.348
+          "buy": 61.6624,
+          "sell": 61.9201
         },
         "SAR": {
-          "buy": 14.1869,
-          "sell": 14.5027
+          "buy": 14.1292,
+          "sell": 14.4462
         },
         "AED": {
-          "buy": 14.4881,
-          "sell": 14.8107
+          "buy": 14.4365,
+          "sell": 14.7593
         },
         "KWD": {
-          "buy": 168.2556,
-          "sell": 175.436
+          "buy": 167.5258,
+          "sell": 174.6762
         },
         "CAD": {
-          "buy": 37.3835,
-          "sell": 37.5471
+          "buy": 37.1094,
+          "sell": 37.2613
         },
         "AUD": {
-          "buy": 34.9429,
-          "sell": 35.1587
+          "buy": 34.6908,
+          "sell": 34.9219
         },
         "EUR": {
-          "buy": 57.3083,
-          "sell": 57.5657
+          "buy": 56.8111,
+          "sell": 57.0567
         }
       }
     }
   },
   "goldLocal": {
     "sell21": 5595,
-    "buy21": 5555,
+    "buy21": 5545,
     "sources": [
       "isagha",
       "edahab",
       "masrawy"
     ],
-    "fetchedAt": "2026-12-30T02:48:57.815Z",
-    "premium": 0.03982
+    "fetchedAt": "2026-12-30T09:59:21.143Z",
+    "premium": 0.04022
   }
 }
