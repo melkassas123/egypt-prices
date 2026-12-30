@@ -1,40 +1,40 @@
 {
-  "fetchedAt": "2026-12-30T17:38:18.532Z",
+  "fetchedAt": "2026-12-30T22:59:14.840Z",
   "fx": {
     "source": "fawazahmed0-currency-api",
-    "updatedAt": "2026-12-29T00:00:00.000Z",
+    "updatedAt": "2026-12-30T00:00:00.000Z",
     "usd": {
-      "EGP": 53.88469659,
+      "EGP": 53.79221105,
       "USD": 1,
-      "EUR": 0.93757826,
+      "EUR": 0.94096165,
       "SAR": 3.75,
       "AED": 3.6725,
-      "KWD": 0.3116363,
-      "GBP": 0.78290759,
+      "KWD": 0.31176524,
+      "GBP": 0.78547924,
       "QAR": 3.64,
-      "OMR": 0.38490171,
+      "OMR": 0.3848507,
       "BHD": 0.376,
       "JOD": 0.709,
-      "CNY": 6.67438971,
-      "TRY": 51.67058358,
-      "CAD": 1.43667655,
-      "AUD": 1.53589053,
-      "CHF": 0.86597448,
-      "JPY": 162.75259151
+      "CNY": 6.6642666,
+      "TRY": 51.70133003,
+      "CAD": 1.44173441,
+      "AUD": 1.53981032,
+      "CHF": 0.86717972,
+      "JPY": 162.53099928
     },
-    "checkedAt": "2026-12-30T17:38:18.532Z"
+    "checkedAt": "2026-12-30T22:59:14.840Z"
   },
   "gold": {
     "source": "gold-api",
-    "updatedAt": "2026-12-30T17:37:56.000Z",
-    "xauUsd": 3517.52002
+    "updatedAt": "2026-12-30T22:58:56.000Z",
+    "xauUsd": 3526.330078
   },
   "banks": {
     "cbe": {
       "name": "البنك المركزي المصري",
       "ref": true,
       "url": "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates",
-      "fetchedAt": "2026-12-30T17:38:18.532Z",
+      "fetchedAt": "2026-12-30T22:59:14.840Z",
       "rates": {
         "USD": {
           "buy": 53.412,
@@ -98,7 +98,7 @@
       "name": "بنك مصر",
       "ref": false,
       "url": "https://www.banquemisr.com/en/Home/CAPITAL-MARKETS/Exchange-Rates-and-Currencies",
-      "fetchedAt": "2026-12-30T17:38:18.532Z",
+      "fetchedAt": "2026-12-30T22:59:14.840Z",
       "rates": {
         "USD": {
           "buy": 53.43,
@@ -206,7 +206,7 @@
       "name": "كريدي أجريكول",
       "ref": false,
       "url": "https://www.ca-egypt.com/en/",
-      "fetchedAt": "2026-12-30T17:38:18.532Z",
+      "fetchedAt": "2026-12-30T22:59:14.840Z",
       "rates": {
         "USD": {
           "buy": 53.39,
@@ -302,56 +302,56 @@
       "name": "بنك الكويت الوطني - مصر",
       "ref": false,
       "url": "https://www.nbk.com/egypt/personal/currency-rates.html",
-      "fetchedAt": "2026-12-30T09:59:08.661Z",
+      "fetchedAt": "2026-12-30T22:59:14.840Z",
       "rates": {
         "USD": {
-          "buy": 53.56,
-          "sell": 53.66
+          "buy": 53.43,
+          "sell": 53.53
         },
         "GBP": {
-          "buy": 68.0694,
-          "sell": 68.3682
+          "buy": 67.8775,
+          "sell": 68.2026
         },
         "CHF": {
-          "buy": 61.6624,
-          "sell": 61.9201
+          "buy": 61.4986,
+          "sell": 61.7701
         },
         "SAR": {
-          "buy": 14.1292,
-          "sell": 14.4462
+          "buy": 14.0949,
+          "sell": 14.4112
         },
         "AED": {
-          "buy": 14.4365,
-          "sell": 14.7593
+          "buy": 14.4015,
+          "sell": 14.7235
         },
         "KWD": {
-          "buy": 167.5258,
-          "sell": 174.6762
+          "buy": 167.1192,
+          "sell": 174.253
         },
         "CAD": {
-          "buy": 37.1094,
-          "sell": 37.2613
+          "buy": 36.9988,
+          "sell": 37.171
         },
         "AUD": {
-          "buy": 34.6908,
-          "sell": 34.9219
+          "buy": 34.6066,
+          "sell": 34.8373
         },
         "EUR": {
-          "buy": 56.8111,
-          "sell": 57.0567
+          "buy": 56.6679,
+          "sell": 56.9184
         }
       }
     }
   },
   "goldLocal": {
-    "sell21": 5560,
-    "buy21": 5520,
+    "sell21": 5550,
+    "buy21": 5515,
     "sources": [
       "isagha",
       "edahab",
       "masrawy"
     ],
-    "fetchedAt": "2026-12-30T17:38:35.771Z",
-    "premium": 0.04273
+    "fetchedAt": "2026-12-30T22:59:28.168Z",
+    "premium": 0.04004
   }
 }
