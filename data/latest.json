@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-30T22:59:14.840Z",
+  "fetchedAt": "2026-12-31T03:39:05.010Z",
   "fx": {
     "source": "fawazahmed0-currency-api",
     "updatedAt": "2026-12-30T00:00:00.000Z",
@@ -22,19 +22,19 @@
       "CHF": 0.86717972,
       "JPY": 162.53099928
     },
-    "checkedAt": "2026-12-30T22:59:14.840Z"
+    "checkedAt": "2026-12-31T03:39:05.010Z"
   },
   "gold": {
     "source": "gold-api",
-    "updatedAt": "2026-12-30T22:58:56.000Z",
-    "xauUsd": 3526.330078
+    "updatedAt": "2026-12-31T03:38:57.000Z",
+    "xauUsd": 3574.149902
   },
   "banks": {
     "cbe": {
       "name": "البنك المركزي المصري",
       "ref": true,
       "url": "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates",
-      "fetchedAt": "2026-12-30T22:59:14.840Z",
+      "fetchedAt": "2026-12-31T03:39:05.010Z",
       "rates": {
         "USD": {
           "buy": 53.412,
@@ -98,7 +98,7 @@
       "name": "بنك مصر",
       "ref": false,
       "url": "https://www.banquemisr.com/en/Home/CAPITAL-MARKETS/Exchange-Rates-and-Currencies",
-      "fetchedAt": "2026-12-30T22:59:14.840Z",
+      "fetchedAt": "2026-12-31T03:39:05.010Z",
       "rates": {
         "USD": {
           "buy": 53.43,
@@ -206,7 +206,7 @@
       "name": "كريدي أجريكول",
       "ref": false,
       "url": "https://www.ca-egypt.com/en/",
-      "fetchedAt": "2026-12-30T22:59:14.840Z",
+      "fetchedAt": "2026-12-31T03:39:05.010Z",
       "rates": {
         "USD": {
           "buy": 53.39,
@@ -302,7 +302,7 @@
       "name": "بنك الكويت الوطني - مصر",
       "ref": false,
       "url": "https://www.nbk.com/egypt/personal/currency-rates.html",
-      "fetchedAt": "2026-12-30T22:59:14.840Z",
+      "fetchedAt": "2026-12-31T03:39:05.010Z",
       "rates": {
         "USD": {
           "buy": 53.43,
@@ -351,7 +351,7 @@
       "edahab",
       "masrawy"
     ],
-    "fetchedAt": "2026-12-30T22:59:28.168Z",
-    "premium": 0.04004
+    "fetchedAt": "2026-12-31T03:39:27.269Z",
+    "premium": 0.02613
   }
 }
